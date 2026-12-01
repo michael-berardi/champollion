@@ -51,11 +51,15 @@ champollion review verify-packets --work works/example.md \
 # 4. Run an independent second reader on each <unit>-<piece>.verify.md and store
 #    its reply as <unit>-<piece>.verify.json in review/verify.
 
+# 4b. Check review coverage before recording (exits 0 if complete, 1 if incomplete).
+champollion review status --work works/example.md --replies review/verify --json
+
 # 5. Write the review record (bound to the reviewed work bytes; see below) and
 #    reference it from the source record's reviews or the work's review_record
-#    front-matter field.
+#    front-matter field. Add --require-complete to refuse incomplete reviews.
 champollion review record --work works/example.md --replies review/verify \
-  --reviewer "name the person or system honestly" --out records/example-review.json --json
+  --reviewer "name the person or system honestly" --out records/example-review.json \
+  --require-complete --json
 
 # 6. Apply the confirmed corrections (preview first with --dry-run).
 champollion review apply --work works/example.md --replies review/verify --dry-run --json
@@ -83,6 +87,8 @@ passage. Application is refused, with a named reason in the output, when:
 - the quotation is not found, or is not unique, in the passage;
 - the fix would change reference markers, line breaks, or headings;
 - the fix is disproportionately longer or shorter than the quotation;
+- the fix rewrites too much of a quotation of 60 or more characters (outside omission, addition, garbled, or untranslated fixes);
+- the fix breaks quotation-mark balance that the quotation held;
 - the fix contains packet delimiters;
 - the edit overlaps an earlier correction in the same run (the first wins);
 - the second reader rejected the finding, or no valid second-reader reply exists.

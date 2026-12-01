@@ -7,7 +7,7 @@ from ..notes import mask_marks, paired_labels
 from . import Check, Context, finding, gate_status, house_sections, legacy_label
 
 OCR_MARKER = re.compile(r"\[OCR unclear", re.I)
-DEBRIS = re.compile(r"[\^|«»{}~\\]|\*\*|__|&(?:lt|gt|amp|nbsp|quot|#\d+);")
+DEBRIS = re.compile(r"[\^|«»{}~\\]|\*\*|__|&(?:lt|gt|amp|nbsp|quot|#\d+);|`[_*][^`\n]+[_*]`")
 DOUBLED = re.compile(r"\b([A-Za-z][a-z]+)\s+\1\b")
 DOUBLED_OK = frozenset({
     "cao", "yan", "had", "that", "very", "far", "so", "on", "o", "ah", "woe", "come", "go", "again",
@@ -18,12 +18,26 @@ DOUBLED_OK = frozenset({
 })
 # The strict checker enforces REG-9; compat.mouseia retains legacy patterns.
 ELLIPSIS = re.compile(r"\.{2,}|\(\.\.\)")
-NEUTRAL_DEBRIS = re.compile(r"\*\*|__|&(?:lt|gt|amp|nbsp|quot|#\d+);")
+NEUTRAL_DEBRIS = re.compile(r"\*\*|__|&(?:lt|gt|amp|nbsp|quot|#\d+);|`[_*][^`\n]+[_*]`")
+CHATTER_LINE = re.compile(
+    r"<<<(?:END )?[A-Z]+>>>"
+    r"|^\s*```"
+    r"|^\s*(?:Here is (?:the|my) (?:complete |revised )?translation|Translation:|以下是(?:译文|翻译)[:：])",
+    re.IGNORECASE,
+)
+ES_ENGLISH_DASH = re.compile(r"[.?!,:;]—")
+CJK_ASCII_PUNCT = re.compile(r"[\u3400-\u9fff\u3040-\u30ff][,;:?!]|[,;:?!][\u3400-\u9fff\u3040-\u30ff]")
 
 
 def enabled(profile: Any) -> bool:
     """Return whether any hygiene policy is selected."""
-    return profile.checks.debris or profile.checks.ellipsis != "off"
+    return (profile.checks.debris or profile.checks.ellipsis != "off" or
+            profile.checks.chatter or profile.checks.locale_punctuation)
+
+
+def _target_lang(ctx: Context) -> str:
+    target = ctx.profile.target
+    return target["tag"].split("-")[0].lower() if target is not None else ""
 
 
 def _english(ctx: Context) -> bool:
@@ -36,6 +50,7 @@ def _english(ctx: Context) -> bool:
 def run(ctx: Context) -> List[Finding]:
     """Scan house-register lines in legacy order, ignoring comment-start lines."""
     result: List[Finding] = []
+    lang = _target_lang(ctx)
     for register, section in house_sections(ctx):
         label = legacy_label(register)
         for unit in section.units:
@@ -61,10 +76,40 @@ def run(ctx: Context) -> List[Finding]:
                             if match.group(1).lower() not in DOUBLED_OK:
                                 result.append(finding(ctx, "VER-DOUBLED-WORD", "REG-9",
                                                       f"{label} line {number}: “{match.group(0)}”", **args))
+                if ctx.profile.checks.chatter:
+                    hit = CHATTER_LINE.search(line)
+                    if hit:
+                        result.append(finding(ctx, "VER-CHATTER", "PRV-4",
+                                              f"{label} line {number}: leftover wrapper or commentary {hit.group(0)!r}",
+                                              **args))
                 if ctx.profile.checks.ellipsis != "off" and ELLIPSIS.search(line):
                     result.append(finding(ctx, "VER-ELLIPSIS", "REG-9",
                                           f"{label} line {number}: use a single “…”",
                                           severity=ctx.profile.checks.ellipsis, **args))
+                if ctx.profile.checks.locale_punctuation:
+                    if lang == "es":
+                        dash = ES_ENGLISH_DASH.search(line)
+                        if dash:
+                            result.append(finding(ctx, "VER-PUNCT-LOCALE", "REG-9",
+                                                  f"{label} line {number}: English-style dash {dash.group(0)!r} in Spanish text",
+                                                  **args))
+                    elif lang in ("zh", "ja"):
+                        ascii_p = CJK_ASCII_PUNCT.search(line)
+                        if ascii_p:
+                            result.append(finding(ctx, "VER-PUNCT-LOCALE", "REG-9",
+                                                  f"{label} line {number}: ASCII punctuation adjacent to CJK {ascii_p.group(0)!r}",
+                                                  **args))
+            if ctx.profile.checks.locale_punctuation and lang == "es":
+                unit_body = "\n".join(text for _, text in unit.lines if not text.lstrip().startswith("<!--"))
+                u_args = {"unit": unit.title, "register": register.id, "line": unit.line}
+                if unit_body.count("¿") != unit_body.count("?"):
+                    result.append(finding(ctx, "VER-PUNCT-LOCALE", "REG-9",
+                                          f"{label}: unbalanced Spanish question marks (¿/?)",
+                                          **u_args))
+                if unit_body.count("¡") != unit_body.count("!"):
+                    result.append(finding(ctx, "VER-PUNCT-LOCALE", "REG-9",
+                                          f"{label}: unbalanced Spanish exclamation marks (¡/!)",
+                                          **u_args))
     return result
 
 
@@ -82,6 +127,20 @@ def statuses(ctx: Context, findings: List[Finding]) -> List[dict]:
                                   "English doubled-word list does not apply to the declared target language"))
     if ctx.profile.checks.ellipsis == "off":
         result.append(gate_status("hygiene.ellipsis", "disabled", registers, "ellipsis is off"))
+    if ctx.profile.checks.chatter:
+        chatter_failed = any(f.code == "VER-CHATTER" for f in findings)
+        result.append(gate_status("hygiene.chatter", "failed" if chatter_failed else ("ran" if registers else "inapplicable"),
+                                  registers))
+    if ctx.profile.checks.locale_punctuation:
+        lang = _target_lang(ctx)
+        if lang not in ("es", "zh", "ja"):
+            result.append(gate_status("hygiene.locale_punctuation", "inapplicable", registers,
+                                      "no locale punctuation rules for target language"))
+        else:
+            punct_failed = any(f.code == "VER-PUNCT-LOCALE" for f in findings)
+            result.append(gate_status("hygiene.locale_punctuation",
+                                      "failed" if punct_failed else ("ran" if registers else "inapplicable"),
+                                      registers))
     return result
 
 

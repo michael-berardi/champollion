@@ -9,6 +9,7 @@ writes a VER-11-shaped review record. The Original section is never edited.
 """
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import re
@@ -458,6 +459,21 @@ def verify_packets(work: ReviewWork, replies: str, out: str, index: Optional[str
 
 # ---------------------------------------------------------------- guarded application
 
+_QUOTE_PAIRS = (("\u201c", "\u201d"), ("\u00ab", "\u00bb"), ("\u300c", "\u300d"), ("\u300e", "\u300f"))
+
+
+def _quotes_balanced(text: str) -> bool:
+    if text.count('"') % 2 != 0:
+        return False
+    low_open = "\u201e" in text
+    for op, cl in _QUOTE_PAIRS:
+        if low_open and op == "\u201c":
+            continue
+        if text.count(op) != text.count(cl):
+            return False
+    return True
+
+
 def _refusal_reason(quote: str, fix: str, kind: str, notation: Any) -> Optional[str]:
     """Reasons a replacement is refused however confident the readers were."""
     if extract_markers(quote, notation) != extract_markers(fix, notation):
@@ -472,6 +488,11 @@ def _refusal_reason(quote: str, fix: str, kind: str, notation: Any) -> Optional[
         return "replacement far shorter than the quotation"
     if "<<<" in fix or ">>>" in fix:
         return "packet delimiters in the replacement"
+    if _quotes_balanced(quote) and not _quotes_balanced(fix):
+        return "replacement breaks quotation-mark balance"
+    if (len(quote) >= 60 and kind not in ("omission", "addition", "garbled", "untranslated")
+            and difflib.SequenceMatcher(None, quote, fix, autojunk=False).ratio() < 0.35):
+        return "replacement rewrites too much of the quotation"
     return None
 
 
@@ -510,7 +531,10 @@ def apply_findings(work: ReviewWork, replies: str, index: Optional[str] = None, 
             elif f["status"] == "invalid":
                 dispositions.append((_finding_meta(f), {"status": "refused", "reason": f.get("reason", "invalid finding")}))
         if not proposals:
-            if not stale:
+            if stale:
+                not_reviewed.append({**{key: entry[key] for key in ("id", "unit", "piece", "title")},
+                                     "reason": "passage changed since review"})
+            else:
                 reviewed.append(entry)
             continue
         if stale:
@@ -571,25 +595,94 @@ def apply_findings(work: ReviewWork, replies: str, index: Optional[str] = None, 
             write_bytes_atomic(work.path, text.encode("utf-8"))
             output = str(work.path)
     applied = [m for m, r in dispositions if r["status"] == "applied"]
+    incomplete_units = {n["title"] for n in not_reviewed
+                        if isinstance(n, dict) and n.get("title") and n.get("reason") != "empty source unit"}
+    reviewed_units = sorted({e["title"] for e in reviewed if e["title"] not in incomplete_units})
+    pieces_total = len(by_id)
+    pieces_reviewed = len(reviewed)
+    omissions = [n for n in not_reviewed if isinstance(n, dict) and n.get("reason") != "empty source unit"]
     return {"work": work.work.slug, "dry_run": not write, "output": output,
             "applied": applied,
             "rejected": [m for m, r in dispositions if r["status"] == "rejected"],
             "refused": [{**m, "refusal": r["reason"]} for m, r in dispositions if r["status"] == "refused"],
             "source_findings": [m for m, r in dispositions if r["status"] == "source-finding"],
             "invalid_replies": invalid, "not_reviewed": not_reviewed,
-            "reviewed_units": sorted({e["title"] for e in reviewed}),
+            "reviewed_units": reviewed_units,
+            "pieces_total": pieces_total,
+            "pieces_reviewed": pieces_reviewed,
+            "coverage": "complete" if pieces_reviewed == pieces_total and not omissions else "partial",
             "registers": binding["registers"],
             "dispositions": [{"finding": m, "resolution": r} for m, r in dispositions]}
 
 
-# ---------------------------------------------------------------- record
+# ---------------------------------------------------------------- status & record
+
+def review_status(work: ReviewWork, replies: str, index: Optional[str] = None) -> dict:
+    """Summarize review coverage and pending replies for a packets or verify directory."""
+    path = Path(index) if index else Path(replies) / "index.json"
+    obj = read_json(path)
+    stage = obj.get("stage") if isinstance(obj, dict) else None
+    if stage not in ("packets", "verify"):
+        raise ChampollionError(f"{path}: expected a packets or verify index for {REVIEW_VERSION}", cause="schema")
+    binding = _read_index(replies, index, stage, work)
+    replies_dir = Path(replies)
+    by_id = _pieces_by_id(work, binding)
+    total = len(by_id)
+    if stage == "packets":
+        reviewed, missing, stale, invalid = 0, 0, 0, 0
+        per_unit: dict = {}
+        for entry in binding["pieces"]:
+            title = entry["title"]
+            u = per_unit.setdefault((entry["unit"], title),
+                                    {"unit": entry["unit"], "title": title, "total": 0, "reviewed": 0, "pending": 0})
+            u["total"] += 1
+            piece = by_id.get(entry["id"])
+            if piece is None or work.key(piece) != entry["key"]:
+                stale += 1
+                u["pending"] += 1
+                continue
+            reply_path = replies_dir / (entry["id"] + ".review.json")
+            if not reply_path.is_file():
+                missing += 1
+                u["pending"] += 1
+                continue
+            try:
+                parsed_reply = _read_reply(reply_path)
+            except (ChampollionError, OSError, UnicodeError):
+                parsed_reply = None
+            if _clean_findings(work, piece, parsed_reply) is None:
+                invalid += 1
+                u["pending"] += 1
+                continue
+            reviewed += 1
+            u["reviewed"] += 1
+        units = sorted(per_unit.values(), key=lambda x: x["unit"])
+        complete = reviewed == total and missing == 0 and stale == 0 and invalid == 0
+        return {"work": work.work.slug, "stage": "packets", "pieces_total": total, "pieces_reviewed": reviewed,
+                "missing_replies": missing, "stale_passages": stale, "invalid_replies": invalid,
+                "complete": complete, "units": units}
+    result = apply_findings(work, replies, index, write=False)
+    omissions = [n for n in result["not_reviewed"] if isinstance(n, dict) and n.get("reason") != "empty source unit"]
+    return {"work": work.work.slug, "stage": "verify", "pieces_total": result["pieces_total"],
+            "pieces_reviewed": result["pieces_reviewed"], "not_reviewed": len(omissions),
+            "applied": len(result["applied"]), "rejected": len(result["rejected"]),
+            "refused": len(result["refused"]), "source_findings": len(result["source_findings"]),
+            "invalid_replies": len(result["invalid_replies"]),
+            "reviewed_units": result["reviewed_units"],
+            "complete": result["coverage"] == "complete"}
+
 
 def review_record(work: ReviewWork, replies: str, reviewer: str, out: str,
-                  index: Optional[str] = None, today: Optional[str] = None) -> dict:
+                  index: Optional[str] = None, today: Optional[str] = None,
+                  require_complete: bool = False) -> dict:
     """Write a VER-11-shaped record of the review without changing the work."""
     if not reviewer.strip():
         raise ChampollionError("reviewer identity must be a nonempty string", cause="usage")
     result = apply_findings(work, replies, index, write=False)
+    if require_complete and result["coverage"] != "complete":
+        raise ChampollionError(
+            f"{work.work.slug}: review is incomplete ({result['pieces_reviewed']}/{result['pieces_total']} passages reviewed)",
+            cause="VER-10")
     records = load_sources(work.root, [work.work])
     front = work.work.front
     reference = front.get("source", "")
@@ -617,6 +710,9 @@ def review_record(work: ReviewWork, replies: str, reviewer: str, out: str,
            "source_sha256": source_sha256,
            "units": result["reviewed_units"],
            "registers": result["registers"],
+           "pieces_total": result["pieces_total"],
+           "pieces_reviewed": result["pieces_reviewed"],
+           "coverage": result["coverage"],
            "findings": findings,
            "resolutions": resolutions,
            "unresolved_findings": unresolved,
@@ -625,4 +721,5 @@ def review_record(work: ReviewWork, replies: str, reviewer: str, out: str,
     return {"work": work.work.slug, "out": str(Path(out).resolve()), "findings": len(findings),
             "applied": len(result["applied"]), "rejected": len(result["rejected"]),
             "refused": len(result["refused"]), "source_findings": len(result["source_findings"]),
-            "unresolved": len(unresolved), "record": obj}
+            "unresolved": len(unresolved), "pieces_total": result["pieces_total"],
+            "pieces_reviewed": result["pieces_reviewed"], "coverage": result["coverage"], "record": obj}

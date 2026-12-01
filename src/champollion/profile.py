@@ -25,7 +25,7 @@ class Register:
 
 @dataclass(frozen=True)
 class Checks:
-    """The complete effective check configuration, with no implicit defaults."""
+    """The complete effective check configuration, with explicit opt-in extensions."""
 
     structure: bool
     coverage: bool
@@ -43,6 +43,25 @@ class Checks:
     min_units_for_ratio: int
     min_sentences: int
     min_sentence_chars: int
+    paragraph_copy_ratio: Optional[float] = None
+    paragraph_ngram: int = 10
+    target_script: Optional[str] = None
+    chatter: bool = False
+    locale_punctuation: bool = False
+    speech_quote_pairs: tuple[tuple[str, str], ...] = ()
+    ignore_prose_numerals: bool = False
+
+
+_OPTIONAL_CHECK_DEFAULTS = {
+    "paragraph_copy_ratio": None,
+    "paragraph_ngram": 10,
+    "target_script": None,
+    "chatter": False,
+    "locale_punctuation": False,
+    "speech_quote_pairs": (),
+    "ignore_prose_numerals": False,
+}
+_REQUIRED_CHECK_FIELDS = frozenset(Checks.__dataclass_fields__) - frozenset(_OPTIONAL_CHECK_DEFAULTS)
 
 
 @dataclass(frozen=True)
@@ -220,27 +239,51 @@ def _registers(value: Any, path: str) -> tuple[Register, ...]:
 
 
 def _checks(value: Any, path: str, registers: tuple[Register, ...]) -> Checks:
-    obj = _object(value, path, "checks", set(Checks.__dataclass_fields__))
-    result = dict(obj)
-    for field in ("structure", "coverage", "numbering", "plain_archaisms", "debris"):
-        result[field] = _boolean(obj[field], path, "checks." + field)
+    obj = _object(value, path, "checks", set(_REQUIRED_CHECK_FIELDS), set(_OPTIONAL_CHECK_DEFAULTS))
+    result = dict(_OPTIONAL_CHECK_DEFAULTS)
+    result.update(obj)
+    for field in ("structure", "coverage", "numbering", "plain_archaisms", "debris",
+                  "chatter", "locale_punctuation", "ignore_prose_numerals"):
+        result[field] = _boolean(result[field], path, "checks." + field)
     for field, choices in (("archaisms", ("off", "en-modern")),
                            ("spelling_profile", (None, "en-US", "es")),
-                           ("ellipsis", ("off", "warn", "error"))):
-        result[field] = _choice(obj[field], path, "checks." + field, choices)
-    for field in ("copy_ratio", "short_unit_ratio"):
-        result[field] = _ratio(obj[field], path, "checks." + field, field == "short_unit_ratio")
-    for field in ("min_source_chars", "min_units_for_ratio", "min_sentences", "min_sentence_chars"):
-        result[field] = _integer(obj[field], path, "checks." + field, 3 if field == "min_units_for_ratio" else 1)
+                           ("ellipsis", ("off", "warn", "error")),
+                           ("target_script", (None, "Hans"))):
+        result[field] = _choice(result[field], path, "checks." + field, choices)
+    for field in ("copy_ratio", "short_unit_ratio", "paragraph_copy_ratio"):
+        result[field] = _ratio(result[field], path, "checks." + field, field == "short_unit_ratio")
+    for field in ("min_source_chars", "min_units_for_ratio", "min_sentences", "min_sentence_chars",
+                  "paragraph_ngram"):
+        minimum = 3 if field in ("min_units_for_ratio", "paragraph_ngram") else 1
+        result[field] = _integer(result[field], path, "checks." + field, minimum)
     ids = {r.id for r in registers}
     selections = _array(obj["speech_marks"], path, "checks.speech_marks")
     selected = set()
-    for i, value in enumerate(selections):
-        value = _string(value, path, f"checks.speech_marks[{i}]")
-        if value not in ids or value in selected:
+    for i, item in enumerate(selections):
+        item = _string(item, path, f"checks.speech_marks[{i}]")
+        if item not in ids or item in selected:
             _fail(path, f"checks.speech_marks[{i}]", "undeclared or duplicate register ID")
-        selected.add(value)
+        selected.add(item)
     result["speech_marks"] = tuple(selections)
+    if "speech_quote_pairs" in obj:
+        raw_pairs = _array(obj["speech_quote_pairs"], path, "checks.speech_quote_pairs")
+        pairs = []
+        seen_pairs = set()
+        for i, pair in enumerate(raw_pairs):
+            entry = _array(pair, path, f"checks.speech_quote_pairs[{i}]")
+            if len(entry) != 2:
+                _fail(path, f"checks.speech_quote_pairs[{i}]", "expected a two-element [open, close] pair")
+            op = _string(entry[0], path, f"checks.speech_quote_pairs[{i}][0]")
+            cl = _string(entry[1], path, f"checks.speech_quote_pairs[{i}][1]")
+            if len(op) != 1 or len(cl) != 1 or op == cl:
+                _fail(path, f"checks.speech_quote_pairs[{i}]", "expected two distinct single-character quote marks")
+            if (op, cl) in seen_pairs:
+                _fail(path, f"checks.speech_quote_pairs[{i}]", "duplicate quote pair")
+            seen_pairs.add((op, cl))
+            pairs.append((op, cl))
+        if pairs and not selected:
+            _fail(path, "checks.speech_quote_pairs", "requires at least one register in speech_marks")
+        result["speech_quote_pairs"] = tuple(pairs)
     if obj["plain_archaisms"] and (obj["archaisms"] != "en-modern" or "plain" not in ids):
         _fail(path, "checks.plain_archaisms", "requires en-modern archaisms and a declared plain register")
     if obj["name_table"] is not None:
@@ -340,5 +383,10 @@ def profile_json(p: Profile) -> dict:
     obj.pop("fingerprint")
     obj["registers"] = [dict(asdict(r), sections=list(r.sections)) for r in p.registers]
     obj["checks"]["speech_marks"] = list(p.checks.speech_marks)
+    for key, default in _OPTIONAL_CHECK_DEFAULTS.items():
+        if getattr(p.checks, key) == default:
+            obj["checks"].pop(key, None)
+        elif key == "speech_quote_pairs":
+            obj["checks"][key] = [list(pair) for pair in p.checks.speech_quote_pairs]
     obj["exceptions"] = [asdict(e) for e in p.exceptions]
     return obj

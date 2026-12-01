@@ -58,9 +58,11 @@ def _parser() -> argparse.ArgumentParser:
     packets.add_argument("--out")
     _json_flag(packets)
     tools = packets.add_subparsers(dest="packets_command", required=False)
-    split = tools.add_parser("split", help="split a text into packets of at most N words at block boundaries")
+    split = tools.add_parser("split", help="split a text into packets of at most N words or chars at block boundaries")
     split.add_argument("source")
-    split.add_argument("--max-words", type=int, required=True)
+    split_limit = split.add_mutually_exclusive_group(required=True)
+    split_limit.add_argument("--max-words", type=int)
+    split_limit.add_argument("--max-chars", type=int)
     split.add_argument("--out", dest="packet_out", required=True)
     _json_flag(split)
     for name in ("verify", "join"):
@@ -165,6 +167,13 @@ def _parser() -> argparse.ArgumentParser:
     ra.add_argument("--index", help="verify index.json (default: <replies>/index.json)")
     ra.add_argument("--dry-run", action="store_true")
     _json_flag(ra)
+    rs = review_sub.add_parser("status", help="report review coverage and pending replies")
+    rs.add_argument("--work", required=True)
+    rs.add_argument("--replies", required=True)
+    rs.add_argument("--root", default=".")
+    rs.add_argument("--profile")
+    rs.add_argument("--index", help="packets or verify index.json (default: <replies>/index.json)")
+    _json_flag(rs)
     rr = review_sub.add_parser("record", help="write a VER-11-shaped review record without changing the work")
     rr.add_argument("--work", required=True)
     rr.add_argument("--replies", required=True)
@@ -173,6 +182,8 @@ def _parser() -> argparse.ArgumentParser:
     rr.add_argument("--root", default=".")
     rr.add_argument("--profile")
     rr.add_argument("--index", help="verify index.json (default: <replies>/index.json)")
+    rr.add_argument("--require-complete", action="store_true",
+                    help="refuse to write a record unless every non-empty passage is reviewed")
     _json_flag(rr)
     return parser
 
@@ -359,7 +370,7 @@ def _summary(args: argparse.Namespace) -> int:
 
 
 def _review(args: argparse.Namespace) -> int:
-    from .review import ReviewWork, apply_findings, review_record, verify_packets, write_review_packets
+    from .review import ReviewWork, apply_findings, review_record, review_status, verify_packets, write_review_packets
     root = Path(args.root).resolve()
     profile = _profile(root, args.profile)
     work_path = Path(args.work)
@@ -381,9 +392,27 @@ def _review(args: argparse.Namespace) -> int:
                  + [f"source finding {m['id']}: left for the editor" for m in result["source_findings"]])
         _emit(result, args.json, "\n".join(lines) if lines else "nothing to apply")
         return int(bool(result["refused"] or result["invalid_replies"]))
-    result = review_record(work, args.replies, args.reviewer, args.out, args.index)
+    if args.review_command == "status":
+        result = review_status(work, args.replies, args.index)
+        summary = (f"{result['work']} ({result['stage']}): {result['pieces_reviewed']}/{result['pieces_total']} "
+                   f"passages reviewed ({'complete' if result['complete'] else 'incomplete'})")
+        _emit(result, args.json, summary)
+        return int(not result["complete"])
+    try:
+        result = review_record(work, args.replies, args.reviewer, args.out, args.index,
+                               require_complete=args.require_complete)
+    except ChampollionError as exc:
+        if args.require_complete and exc.cause == "VER-10":
+            if args.json:
+                _emit({"work": work.work.slug, "complete": False, "error": str(exc)}, True, "")
+            else:
+                print(f"champollion: VER-10: {exc}", file=sys.stderr)
+            return 1
+        raise
     record = {key: value for key, value in result.items() if key != "record"}
-    _emit(record, args.json, f"recorded review of {result['work']} to {result['out']}")
+    _emit(record, args.json,
+          f"recorded {result['coverage']} review of {result['work']} "
+          f"({result['pieces_reviewed']}/{result['pieces_total']} passages) to {result['out']}")
     return 0
 
 
@@ -484,7 +513,8 @@ def _dispatch(args: argparse.Namespace) -> int:
         patterns = {} if args.packets_command == "split" else {
             key: value for key, value in (("anchor", args.anchor), ("page", args.page)) if value is not None}
         if args.packets_command == "split":
-            result = chunking.write_split(args.source, args.packet_out, args.max_words)
+            result = chunking.write_split(args.source, args.packet_out,
+                                          max_words=args.max_words, max_chars=args.max_chars)
             oversize = [p["file"] for p in result["packets"] if p["oversize"]]
             _emit(result, args.json, f"wrote {len(result['packets'])} packets to {result['out']}" +
                   (f"; oversize single blocks: {', '.join(oversize)}" if oversize else ""))

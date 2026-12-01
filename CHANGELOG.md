@@ -4,6 +4,38 @@ Changes are recorded in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 Champollion enforces mechanical requirements and records judgement (VER-1). It does not translate or certify sense. The dated 1.0.0 entry records release contents, not approval to publish; SPEC.md remains a working specification until publication is approved.
 
+## [1.11.0] - 2026-12-01
+
+### Added
+
+- Full-unit review completeness and status tooling:
+  - `champollion review status --work ... --replies ...` summarizes total passages, reviewed passages, missing/stale/invalid replies, and per-unit completeness for either `packets` or `verify` directories (exit `0` when complete, `1` when incomplete).
+  - `champollion review record --require-complete` refuses to write a record (exit `1`, `VER-10`) unless every non-empty passage is reviewed.
+  - Review records now include `pieces_total`, `pieces_reviewed`, and `coverage` (`"complete"` or `"partial"`).
+  - `review apply` adds two refusal guards: wholesale-rewrite refusal (`SequenceMatcher(autojunk=False)` ratio below `0.35` on quotations of 60+ characters outside omission/addition/garbled/untranslated fixes) and quotation-mark balance refusal (protecting German/Polish low-open `„…“` conventions).
+- Multilingual and register-independence mechanical gates (all opt-in in `champollion-profile/1` `checks`, omitted from `profile_json()` when at default so existing profiles and fingerprints remain unchanged):
+  - `paragraph_copy_ratio` + `paragraph_ngram` (default `10`): paragraph-level n-gram overlap gate (`REG-PARAGRAPH-COPY`, rule `REG-3`) across both spaced scripts (word n-grams) and CJK (character n-grams).
+  - `target_script: "Hans"`: Simplified Chinese script-hygiene gate (`VER-SCRIPT`, rule `REG-10`, `champollion.language.zh`) catching unambiguous Traditional-only Han characters with zero external dependencies.
+  - `chatter: true`: wrapper/delimiter/commentary debris gate (`VER-CHATTER`, rule `PRV-4`) catching leftover `<<<...>>>` packet delimiters, fenced code blocks, and common translation preambles.
+  - `locale_punctuation: true`: locale-specific punctuation checks (`VER-PUNCT-LOCALE`, rule `REG-9`) catching English-style attached dashes (`[.?!,:;]—`) and unit-level unbalanced `¿`/`?` or `¡`/`!` in Spanish (while allowing standard RAE spaced dialogue dashes and multi-line verse questions) and ASCII punctuation glued to CJK characters.
+  - `speech_quote_pairs`: explicit `[open, close]` quotation-mark pairs (for example `[["«", "»"], ["“", "”"]]` or `[["「", "」"]]`) checked alongside straight quotes in `checks/speech.py` for registers selected in `speech_marks`.
+  - `ignore_prose_numerals: true`: skips bare dates (`5 octobre 1806`, `1928年`, `12 May 1850`) and Spanish ordinals (`2.º`) during `SEG-5` marker extraction while preserving numbered lines and verse line numbers.
+- Numbering notations: `bracket-number` (`[N]`), `section-sign` (`§ N`), and explicit `cjk-decimal` (`1.1子曰`); `SEG-NUMBERING` (`SEG-5`) findings now include `first_mismatch` (`index`, `expected`, `actual`) in `evidence`.
+- CJK-aware packet chunking: `champollion packets split` now accepts `--max-chars` (mutually exclusive with `--max-words`) and counts unspaced CJK ideographs/kana individually in `--max-words` (preserving space-delimited Korean).
+- `tests/test_v111.py` covering review completeness, `VER-10` enforcement, `review status`, `record --require-complete`, rewrite and quote-balance guards, CJK sentence splitting, `REG-PARAGRAPH-COPY`, new numbering notations and `ignore_prose_numerals`, `VER-CHATTER`, `VER-PUNCT-LOCALE` (including valid RAE Spanish dialogue), `VER-SCRIPT`, `speech_quote_pairs`, profile schema validation, and CJK chunking / `--max-chars`.
+
+### Fixed
+
+- Partial review coverage no longer silently passes `VER-10`: `review.py` excludes any unit with unreviewed passages from `reviewed_units` and records stale non-proposal passages in `not_reviewed` instead of dropping them, and `report.py` excludes any unit named in `passages_not_reviewed` (other than `"empty source unit"`) when computing `VER-10` coverage.
+- `checks/register.py` `sentences()` now splits CJK text on `。！？；` with a 12-character default floor when `min_sentence_chars` is at its default `40`, so `REG-3` copy-ratio checks work on unspaced Chinese and Japanese translations.
+- `checks/hygiene.py` (`DEBRIS` / `NEUTRAL_DEBRIS`) now flags backtick-wrapped emphasis debris (`` `_..._` `` / `` `*...*` ``).
+- `tests/test_neutrality.py` now skips generated `*.egg-info` directories alongside `__pycache__` so editable installs do not cause false neutrality test failures.
+
+### Migration
+
+- Existing profiles (`generic.json`, `mouseia.json`, `latin-to-spanish.json`) and `champollion.compat.mouseia` require no changes; every new check option defaults to off and is omitted from `profile_json()`. Existing pre-1.11 review records whose `passages_not_reviewed` lists omitted passages of a required unit now accurately block `VER-10` instead of passing. Re-vendor v1.11.0 to adopt the new gates and review-completeness enforcement.
+- Rollback: re-vendor v1.10.5.
+
 ## [1.10.5] - 2026-11-28
 
 ### Fixed

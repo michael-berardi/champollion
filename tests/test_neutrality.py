@@ -113,7 +113,7 @@ def load_private_terms(path=None):
 
 def walk(directory):
     for name in sorted(os.listdir(directory)):
-        if name == "__pycache__":
+        if name == "__pycache__" or name.endswith(".egg-info"):
             continue
         full = os.path.join(directory, name)
         if os.path.isdir(full):

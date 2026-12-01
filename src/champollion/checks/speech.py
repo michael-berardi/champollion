@@ -45,6 +45,32 @@ def run(ctx: Context) -> List[Finding]:
                                       f"{label} line {open_at}: speech never closed",
                                       unit=unit.title, register=register.id, line=open_at,
                                       evidence={"opening_line": open_at}))
+            for open_ch, close_ch in ctx.profile.checks.speech_quote_pairs:
+                pair_open = None
+                for number, line in unit.lines:
+                    for index, char in enumerate(line):
+                        if char != open_ch and char != close_ch:
+                            continue
+                        args = {"unit": unit.title, "register": register.id, "line": number,
+                                "evidence": {"opening_line": pair_open, "column": index + 1,
+                                             "pair": [open_ch, close_ch]}}
+                        if char == open_ch:
+                            if pair_open is not None:
+                                result.append(finding(ctx, "VER-SPEECH-MARKS", "VER-8",
+                                                      f"{label} line {number}: new {open_ch}{close_ch} opens while "
+                                                      f"the one from line {pair_open} is unclosed", **args))
+                            pair_open = number
+                        else:
+                            if pair_open is None:
+                                result.append(finding(ctx, "VER-SPEECH-MARKS", "VER-8",
+                                                      f"{label} line {number}: closing {close_ch} with no open {open_ch}",
+                                                      **args))
+                            pair_open = None
+                if pair_open is not None:
+                    result.append(finding(ctx, "VER-SPEECH-MARKS", "VER-8",
+                                          f"{label} line {pair_open}: {open_ch}{close_ch} never closed",
+                                          unit=unit.title, register=register.id, line=pair_open,
+                                          evidence={"opening_line": pair_open, "pair": [open_ch, close_ch]}))
     return result
 
 

@@ -79,6 +79,8 @@ and is reported as oversize rather than cut.
 
 ```sh
 champollion packets split original.md --max-words 2000 --out packets/source --json
+# Or bound by character count (useful for unspaced scripts such as CJK):
+champollion packets split original.md --max-chars 5000 --out packets/source --json
 champollion packets verify packets/source drafts/musean
 champollion packets join drafts/musean --source packets/source --out musean.md
 ```

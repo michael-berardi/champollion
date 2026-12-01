@@ -96,14 +96,14 @@ def _class_rank(code: str) -> int:
         return 2
     if code == "SEG-NUMBERING":
         return 3
-    if code in ("VER-OCR-MARKER", "VER-DEBRIS", "VER-DOUBLED-WORD",
-                "REG-ARCHAISM", "REG-PLAIN-ARCHAISM", "VER-ELLIPSIS"):
+    if code in ("VER-OCR-MARKER", "VER-DEBRIS", "VER-CHATTER", "VER-DOUBLED-WORD",
+                "REG-ARCHAISM", "REG-PLAIN-ARCHAISM", "VER-ELLIPSIS", "VER-PUNCT-LOCALE"):
         return 4
-    if code in ("REG-SPELLING", "REG-NAME-VARIANT"):
+    if code in ("REG-SPELLING", "REG-NAME-VARIANT", "VER-SCRIPT"):
         return 4
     if code == "VER-SPEECH-MARKS":
         return 6
-    if code == "REG-PLAIN-COPY":
+    if code in ("REG-PLAIN-COPY", "REG-PARAGRAPH-COPY"):
         return 7
     if code.startswith("SRC-"):
         return 8

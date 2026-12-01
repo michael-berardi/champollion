@@ -41,18 +41,42 @@ def normalized(text: str) -> str:
     return "\n\n".join(blocks(text)) + "\n"
 
 
+_CJK_TOKEN = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff]")
+
+
+def _word_count(text: str) -> int:
+    """Count whitespace-separated tokens plus individual CJK characters."""
+    cjk = len(_CJK_TOKEN.findall(text))
+    if not cjk:
+        return len(text.split())
+    non_cjk = _CJK_TOKEN.sub(" ", text)
+    return cjk + len(non_cjk.split())
+
+
 def _words(parts: List[str]) -> int:
-    return sum(len(part.split()) for part in parts)
+    return sum(_word_count(part) for part in parts)
 
 
-def split_text(text: str, max_words: int) -> List[str]:
-    """Pack whole blocks greedily into packets of at most max_words words.
+def _chars(parts: List[str]) -> int:
+    return sum(len(part) for part in parts) + max(0, (len(parts) - 1) * 2)
+
+
+def split_text(text: str, max_words: Optional[int] = None, max_chars: Optional[int] = None) -> List[str]:
+    """Pack whole blocks greedily into packets of at most max_words words or max_chars chars.
 
     A block longer than the limit becomes a packet of its own; callers see it as
     oversize rather than having a paragraph cut.
     """
-    if type(max_words) is not int or max_words < 1:
-        raise ChampollionError("max words must be a positive integer", cause="usage")
+    if max_words is not None and max_chars is not None:
+        raise ChampollionError("choose either max_words or max_chars, not both", cause="usage")
+    if max_chars is not None:
+        if type(max_chars) is not int or max_chars < 1:
+            raise ChampollionError("max chars must be a positive integer", cause="usage")
+        limit, measure = max_chars, _chars
+    else:
+        if type(max_words) is not int or max_words < 1:
+            raise ChampollionError("max words must be a positive integer", cause="usage")
+        limit, measure = max_words, _words
     atoms: List[List[str]] = []
     headings: List[str] = []
     for block in blocks(text):
@@ -67,7 +91,7 @@ def split_text(text: str, max_words: int) -> List[str]:
         atoms.append(headings)
     packets: List[List[str]] = []
     for atom in atoms:
-        if packets and _words(packets[-1]) + _words(atom) <= max_words:
+        if packets and measure(packets[-1] + atom) <= limit:
             packets[-1].extend(atom)
         else:
             packets.append(list(atom))
@@ -88,7 +112,8 @@ def _write_new(path: Path, payload: bytes) -> None:
     write_bytes_atomic(path, payload)
 
 
-def write_split(source: str, out: str, max_words: int) -> dict:
+def write_split(source: str, out: str, max_words: Optional[int] = None,
+                max_chars: Optional[int] = None) -> dict:
     """Write NNN.md packets and a packets.json manifest; never overwrite different bytes."""
     path = Path(source)
     try:
@@ -96,7 +121,7 @@ def write_split(source: str, out: str, max_words: int) -> dict:
         text = data.decode("utf-8")
     except (OSError, UnicodeError) as exc:
         raise ChampollionError(f"{path}: {exc}", cause="IO") from exc
-    packets = split_text(text, max_words)
+    packets = split_text(text, max_words=max_words, max_chars=max_chars)
     if not packets:
         raise ChampollionError(f"{path}: no text to split", cause="usage")
     destination = Path(out).resolve()
@@ -108,10 +133,19 @@ def write_split(source: str, out: str, max_words: int) -> dict:
         for index, packet in enumerate(packets, 1):
             name = _name(index, len(packets))
             _write_new(destination / name, packet.encode("utf-8"))
-            words = len(packet.split())
-            entries.append({"file": name, "words": words, "oversize": words > max_words})
+            words = _word_count(packet)
+            chars = len(packet.rstrip("\n"))
+            oversize = chars > max_chars if max_chars is not None else words > max_words
+            entry = {"file": name, "words": words, "oversize": oversize}
+            if max_chars is not None:
+                entry["chars"] = chars
+            entries.append(entry)
         manifest = {"source": path.name, "source_sha256": hashlib.sha256(data).hexdigest(),
-                    "max_words": max_words, "packets": entries}
+                    "packets": entries}
+        if max_chars is not None:
+            manifest["max_chars"] = max_chars
+        else:
+            manifest["max_words"] = max_words
         _write_new(destination / MANIFEST,
                    (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     except OSError as exc:

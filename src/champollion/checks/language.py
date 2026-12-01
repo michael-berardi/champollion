@@ -4,6 +4,7 @@ from typing import Any, List
 
 from ..findings import ChampollionError, Finding
 from ..language.en import ARCHAIC_ALL, ARCHAIC_PLAIN, americanize, load_name_table, normalize
+from ..language.zh import find_traditional_han
 from . import Check, Context, finding, gate_status, house_sections, legacy_label
 
 
@@ -11,7 +12,8 @@ def enabled(profile: Any) -> bool:
     """Return whether any language or name policy is selected."""
     checks = profile.checks
     return (checks.archaisms != "off" or checks.plain_archaisms or
-            checks.spelling_profile is not None or checks.name_table is not None)
+            checks.spelling_profile is not None or checks.name_table is not None or
+            checks.target_script is not None)
 
 
 def _english(ctx: Context) -> bool:
@@ -71,6 +73,18 @@ def run(ctx: Context) -> List[Finding]:
                                           f"{label}: {count} non-house name spellings (run scripts/normalize_names.py)",
                                           unit=unit.title, register=register.id, line=unit.line,
                                           evidence={"count": count, "name_table": checks.name_table}))
+            if checks.target_script == "Hans":
+                for number, line in unit.lines:
+                    if line.lstrip().startswith("<!--"):
+                        continue
+                    hits = find_traditional_han(line)
+                    if hits:
+                        sample = ", ".join(f"{t}->{s}" for t, s in hits[:5])
+                        result.append(finding(ctx, "VER-SCRIPT", "REG-10",
+                                              f"{label} line {number}: Traditional Han in Simplified target ({sample})",
+                                              unit=unit.title, register=register.id, line=number,
+                                              evidence={"script": "Hans",
+                                                        "characters": [{"found": t, "expected": s} for t, s in hits]}))
     return result
 
 
@@ -99,6 +113,11 @@ def statuses(ctx: Context, findings: List[Finding]) -> List[dict]:
         else:
             status = "failed" if any(f.code in codes for f in findings) else "ran"
         policies.append(gate_status("language." + name, status, current_registers, detail))
+    if checks.target_script is not None:
+        script_failed = any(f.code == "VER-SCRIPT" for f in findings)
+        policies.append(gate_status("language.target_script",
+                                    "failed" if script_failed else ("ran" if registers else "inapplicable"),
+                                    registers, f"target_script={checks.target_script}"))
     base = "disabled" if not enabled(ctx.profile) else (
         "unsupported" if any(p["status"] == "unsupported" for p in policies) else
         "failed" if findings else "ran")

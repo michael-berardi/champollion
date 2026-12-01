@@ -189,7 +189,16 @@ def build_report(works: Iterable[Any], profile: Any, root: str, today: str) -> d
             required_units = {u.title for u in original.units} if original else set()
             for register in item["registers"]:
                 if register["required"] and register["alignment"] == "same-units":
-                    reviewed_units = {u for r in valid_reviews if register["id"] in r["registers"] for u in r["units"]}
+                    reviewed_units = set()
+                    for r in valid_reviews:
+                        if register["id"] not in r["registers"]:
+                            continue
+                        omissions = [p for p in r.get("passages_not_reviewed", [])
+                                     if not (isinstance(p, dict) and p.get("reason") == "empty source unit")]
+                        if any(not (isinstance(p, dict) and p.get("title")) for p in omissions):
+                            continue
+                        omitted_titles = {p["title"] for p in omissions}
+                        reviewed_units.update(u for u in r["units"] if u not in omitted_titles)
                     if not required_units.issubset(reviewed_units):
                         blockers.append(f"VER-10: incomplete judgement coverage for {register['id']}")
             if any(r.get("unresolved_blockers") or r.get("unresolved_findings") or
