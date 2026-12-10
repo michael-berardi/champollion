@@ -104,6 +104,29 @@ packets in filename order; with `--source` it verifies first and refuses
 (`WRK-5`) to write anything if a packet fails. `join` of the source packets
 reproduces the Original with blocks separated by one blank line.
 
+## Screen independence early (pilot gate)
+
+**REG-3:** do not wait for assembly to learn that two registers converge. Free and
+small models routinely write a "plain" register that follows the literary draft
+clause for clause: one Mouseia run of 102 Crime and Punishment packets measured
+69% of Plain paragraphs sharing a ten-word run with Musean, and the failure was found only
+after the whole novel had been translated. Pilot first:
+
+```sh
+champollion packets screen drafts/musean drafts/plain \
+  --rewrite-orders drafts/rewrite --source-dir packets/source
+```
+
+Translate about 5% of a long work (at least three packets, spread across the work) in both registers, then run
+the screen. It pairs packets by stem (`u001-p01.musean.txt` meets `u001-p01.plain.txt`),
+measures paragraph n-gram overlap (default ten words, limit 25%), lists the exact flagged paragraphs,
+exits non-zero over the limit, and writes one rewrite work order per failing packet. If the
+pilot fails, fix the Plain register definition (short sentences, different clause order,
+everyday words), re-pilot, and only then fan out. Re-screen each batch as it returns and
+re-dispatch rewrites immediately; the final REG-PARAGRAPH-COPY gate then confirms rather
+than discovers. Machine rewrites of flagged paragraphs must again be made from the source,
+never from the other register.
+
 ## Resolve failures
 
 **WRK-5:** re-dispatch a failed unit with the same pinned source and the failed

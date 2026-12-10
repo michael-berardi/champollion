@@ -77,6 +77,15 @@ def _parser() -> argparse.ArgumentParser:
         tool.add_argument("--anchor", help="paragraph-anchor regex (multiline); default [ID nnnn] at line start")
         tool.add_argument("--page", help="page-marker regex; default [YYYY page]")
         _json_flag(tool)
+    screen = tools.add_parser("screen", help="early REG-3 screen: compare two registers' draft packets while translating")
+    screen.add_argument("reference_dir")
+    screen.add_argument("compared_dir")
+    screen.add_argument("--ngram", type=int, default=10)
+    screen.add_argument("--limit", type=float, default=0.25)
+    screen.add_argument("--pool", action="store_true", help="compare against every reference packet, not just the matching one")
+    screen.add_argument("--rewrite-orders", dest="rewrite_out", help="write one rewrite work order per over-limit packet here")
+    screen.add_argument("--source-dir", dest="screen_source", help="source packets named in rewrite orders")
+    _json_flag(screen)
     assemble = commands.add_parser("assemble")
     assemble.add_argument("--register", required=True)
     assemble.add_argument("--from", dest="directory", required=True)
@@ -510,7 +519,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         _emit({"rules": rules}, args.json, "\n".join(f"{r['id']} {r['title']}" for r in rules))
     elif command == "packets" and args.packets_command:
         from . import chunking
-        patterns = {} if args.packets_command == "split" else {
+        patterns = {} if args.packets_command in ("split", "screen") else {
             key: value for key, value in (("anchor", args.anchor), ("page", args.page)) if value is not None}
         if args.packets_command == "split":
             result = chunking.write_split(args.source, args.packet_out,
@@ -518,6 +527,14 @@ def _dispatch(args: argparse.Namespace) -> int:
             oversize = [p["file"] for p in result["packets"] if p["oversize"]]
             _emit(result, args.json, f"wrote {len(result['packets'])} packets to {result['out']}" +
                   (f"; oversize single blocks: {', '.join(oversize)}" if oversize else ""))
+        elif args.packets_command == "screen":
+            from . import independence
+            result = independence.screen(args.reference_dir, args.compared_dir, args.ngram, args.limit, args.pool)
+            if args.rewrite_out:
+                result["rewrite_orders"] = independence.write_rewrite_orders(
+                    result, args.screen_source or args.reference_dir, args.compared_dir, args.rewrite_out)
+            _emit(result, args.json, independence.render(result))
+            return int(not result["valid"])
         elif args.packets_command == "verify":
             result = chunking.verify_packets(args.source_dir, args.draft_dir, **patterns)
             _emit(result, args.json, chunking.render_verify(result))

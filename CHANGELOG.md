@@ -4,6 +4,17 @@ Changes are recorded in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 Champollion enforces mechanical requirements and records judgement (VER-1). It does not translate or certify sense. The dated 1.0.0 entry records release contents, not approval to publish; SPEC.md remains a working specification until publication is approved.
 
+## [1.12.0] - 2026-12-09
+
+### Added
+
+- `champollion packets screen REFERENCE_DIR COMPARED_DIR` (`champollion.independence`): an early REG-3 screen for draft packets. It pairs packets by stem, measures the same paragraph n-gram overlap as `REG-PARAGRAPH-COPY` (`--ngram`, default 10; `--limit`, default 0.25; `--pool` to compare against the whole reference directory), names the exact flagged paragraphs, exits `1` over the limit, and with `--rewrite-orders DIR` writes one deterministic rewrite work order per failing packet. Partial drafts are accepted, so a 5% pilot can stop a failing batch before a long work is translated twice.
+- Translation packets now state the independence gate's numeric target and the pilot-screen workflow (docs/ai-workers.md).
+
+### Fixed
+
+- Root cause of a repeated production loss: independence was checked only on the assembled work, so a free model's convergent Plain register (69% of paragraphs sharing a 10-gram across a 102-packet novel) was found after every packet had been translated.
+
 ## [1.11.0] - 2026-12-01
 
 ### Added

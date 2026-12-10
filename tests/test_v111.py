@@ -256,3 +256,49 @@ class CjkChunkingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IndependenceScreenTests(unittest.TestCase):
+    def _write(self, root, name, texts):
+        d = Path(root) / name
+        d.mkdir()
+        for stem, text in texts.items():
+            (d / f"{stem}.{name}.txt").write_text(text, encoding="utf-8")
+        return str(d)
+
+    def test_screen_flags_convergent_and_passes_independent_registers(self):
+        from champollion import independence
+        base = ("the old man walked slowly down to the river and sat beside the water thinking "
+                "about everything that had happened that long summer ")
+        with tempfile.TemporaryDirectory() as root:
+            m = self._write(root, "musean", {"p1": "\n\n".join(base + str(i) for i in range(5)) + "\n"})
+            same = self._write(root, "plain", {"p1": "\n\n".join(base + str(i) for i in range(5)) + "\n"})
+            result = independence.screen(m, same)
+            self.assertFalse(result["valid"])
+            self.assertEqual(result["packets"][0]["flagged_paragraphs"], [1, 2, 3, 4, 5])
+        with tempfile.TemporaryDirectory() as root:
+            m = self._write(root, "musean", {"p1": "\n\n".join(base + str(i) for i in range(5)) + "\n"})
+            other = "\n\n".join(f"An elder strolled to a stream, then rested there, brooding over summer {i}." for i in range(5)) + "\n"
+            p = self._write(root, "plain", {"p1": other})
+            self.assertTrue(independence.screen(m, p)["valid"])
+
+    def test_screen_cli_exit_status_and_rewrite_orders(self):
+        base = "she opened the door and looked out at the quiet garden before the first light of morning arrived "
+        with tempfile.TemporaryDirectory() as root:
+            m = self._write(root, "musean", {"p1": "\n\n".join(base + str(i) for i in range(4)) + "\n"})
+            p = self._write(root, "plain", {"p1": "\n\n".join(base + str(i) for i in range(4)) + "\n"})
+            out = Path(root) / "orders"
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = main(["packets", "screen", m, p, "--rewrite-orders", str(out), "--json"])
+            self.assertEqual(code, 1)
+            orders = list(out.glob("*.rewrite.txt"))
+            self.assertEqual(len(orders), 1)
+            self.assertIn("1, 2, 3, 4", orders[0].read_text())
+
+    def test_screen_refuses_when_no_packet_pairs(self):
+        from champollion import independence
+        with tempfile.TemporaryDirectory() as root:
+            a = self._write(root, "musean", {"a": "x " * 30})
+            b = self._write(root, "plain", {"b": "y " * 30})
+            with self.assertRaises(ChampollionError):
+                independence.screen(a, b)
