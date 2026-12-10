@@ -15,7 +15,7 @@ Champollion tells you when a newer stable release exists and installs it with on
 When a newer release exists, two lines follow your command's output on stderr, at most once a day per version:
 
 ```text
-champollion 1.12.0 available (you have 1.11.0) · run: champollion update
+champollion 1.12.1 available (you have 1.12.0) · run: champollion update
 turn on automatic updates: champollion update --auto on · skip: champollion update --skip
 ```
 
@@ -29,7 +29,7 @@ champollion update --auto on     # install future updates automatically (also: o
 champollion update --rollback    # restore the version the last update replaced
 ```
 
-In a terminal, `update` asks `Install 1.12.0 now? [Y/n]`, then once, if automatic installs are off, `Install future updates automatically? [y/N]`. The answer is remembered. Without a terminal, or with `--json`, `update` installs without questions: running it is the consent.
+In a terminal, `update` asks `Install 1.12.1 now? [Y/n]`, then once, if automatic installs are off, `Install future updates automatically? [y/N]`. The answer is remembered. Without a terminal, or with `--json`, `update` installs without questions: running it is the consent.
 
 ## Turning the check off
 
@@ -43,7 +43,7 @@ When on, the check that finds a newer release starts one detached, low-priority 
 
 - **install.sh (macOS, Linux):** downloads the release's `SHA256SUMS` and the wheel it lists, checks the SHA-256 before anything changes, builds a new environment beside the current one, checks that it runs, then swaps it in. The replaced environment stays as `~/.champollion/venv.previous` for `update --rollback` until the new version completes a command, and for 7 days at most. Downloads go to a temporary folder that is removed whether the update succeeds or fails.
 - **install.ps1 (Windows):** Windows cannot replace a running environment, so the notice names the installer instead: `irm https://github.com/<owner>/<repo>/releases/latest/download/install.ps1 | iex`.
-- **pip, uv tool, pipx:** `update` runs the package manager's own command pinned to the release tag, for example `uv tool install --force "champollion-protocol @ git+https://github.com/<owner>/<repo>.git@v1.12.0"`. It never overwrites files a package manager owns.
+- **pip, uv tool, pipx:** `update` runs the package manager's own command pinned to the release tag, for example `uv tool install --force "champollion-protocol @ git+https://github.com/<owner>/<repo>.git@v1.12.1"`. It never overwrites files a package manager owns.
 - **Source checkout or vendored snapshot:** no notice. Update with `git pull`, or vendor a newer tag.
 
 ### Rollback retention (contract §4a)

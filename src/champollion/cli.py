@@ -80,9 +80,9 @@ def _parser() -> argparse.ArgumentParser:
     screen = tools.add_parser("screen", help="early REG-3 screen: compare two registers' draft packets while translating")
     screen.add_argument("reference_dir")
     screen.add_argument("compared_dir")
-    screen.add_argument("--ngram", type=int, default=10)
-    screen.add_argument("--limit", type=float, default=0.25)
-    screen.add_argument("--pool", action="store_true", help="compare against every reference packet, not just the matching one")
+    screen.add_argument("--run", type=int, default=8, help="shared-run length in tokens (default 8)")
+    screen.add_argument("--max-near-copy", type=float, default=0.10, help="allowed share of near-copy paragraphs")
+    screen.add_argument("--min-contrast", type=float, default=None, help="optional: fail when mean sentence lengths differ by less than this fraction")
     screen.add_argument("--rewrite-orders", dest="rewrite_out", help="write one rewrite work order per over-limit packet here")
     screen.add_argument("--source-dir", dest="screen_source", help="source packets named in rewrite orders")
     _json_flag(screen)
@@ -529,7 +529,7 @@ def _dispatch(args: argparse.Namespace) -> int:
                   (f"; oversize single blocks: {', '.join(oversize)}" if oversize else ""))
         elif args.packets_command == "screen":
             from . import independence
-            result = independence.screen(args.reference_dir, args.compared_dir, args.ngram, args.limit, args.pool)
+            result = independence.screen(args.reference_dir, args.compared_dir, args.run, args.max_near_copy, args.min_contrast)
             if args.rewrite_out:
                 result["rewrite_orders"] = independence.write_rewrite_orders(
                     result, args.screen_source or args.reference_dir, args.compared_dir, args.rewrite_out)

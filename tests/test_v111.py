@@ -266,27 +266,51 @@ class IndependenceScreenTests(unittest.TestCase):
             (d / f"{stem}.{name}.txt").write_text(text, encoding="utf-8")
         return str(d)
 
-    def test_screen_flags_convergent_and_passes_independent_registers(self):
+    BASE = ("the old man walked slowly down to the river and sat beside the water thinking "
+            "about everything that had happened that long summer ")
+
+    def _paras(self, n, tail=""):
+        return "\n\n".join(self.BASE + str(i) + tail for i in range(n)) + "\n"
+
+    def test_near_copies_fail_but_shared_phrases_do_not(self):
         from champollion import independence
-        base = ("the old man walked slowly down to the river and sat beside the water thinking "
-                "about everything that had happened that long summer ")
         with tempfile.TemporaryDirectory() as root:
-            m = self._write(root, "musean", {"p1": "\n\n".join(base + str(i) for i in range(5)) + "\n"})
-            same = self._write(root, "plain", {"p1": "\n\n".join(base + str(i) for i in range(5)) + "\n"})
+            m = self._write(root, "musean", {"p1": self._paras(5)})
+            same = self._write(root, "plain", {"p1": self._paras(5)})
             result = independence.screen(m, same)
             self.assertFalse(result["valid"])
-            self.assertEqual(result["packets"][0]["flagged_paragraphs"], [1, 2, 3, 4, 5])
+            self.assertEqual(result["packets"][0]["near_copy_paragraphs"], [1, 2, 3, 4, 5])
         with tempfile.TemporaryDirectory() as root:
-            m = self._write(root, "musean", {"p1": "\n\n".join(base + str(i) for i in range(5)) + "\n"})
-            other = "\n\n".join(f"An elder strolled to a stream, then rested there, brooding over summer {i}." for i in range(5)) + "\n"
-            p = self._write(root, "plain", {"p1": other})
-            self.assertTrue(independence.screen(m, p)["valid"])
+            m = self._write(root, "musean", {"p1": self._paras(5)})
+            # a real second translation shares the opening clause but then goes its own way
+            mixed = "\n\n".join(
+                "the old man walked slowly down to the river and then, tired out, he lowered himself onto the bank "
+                f"and stared at the moving water for a good while, remembering how the summer {i} had gone" for i in range(5)) + "\n"
+            p = self._write(root, "plain", {"p1": mixed})
+            result = independence.screen(m, p)
+            self.assertTrue(result["valid"])
+            self.assertEqual(result["near_copy"], 0)
+            self.assertGreater(result["coverage_median"], 0)
+
+    def test_reports_register_contrast_and_optional_min_contrast_gate(self):
+        from champollion import independence
+        long_s = "the old man walked slowly down to the river and sat beside the water thinking about everything that had happened that long summer"
+        short = "The old man went to the river. He sat by the water. He thought about that long summer. It had been a hard one for him. He did not sleep well."
+        with tempfile.TemporaryDirectory() as root:
+            m = self._write(root, "musean", {"p1": "\n\n".join(long_s + f" {i}." for i in range(4)) + "\n"})
+            p = self._write(root, "plain", {"p1": "\n\n".join(short for _ in range(4)) + "\n"})
+            result = independence.screen(m, p)
+            self.assertGreater(result["sentence_length_contrast"], 0.5)
+            self.assertTrue(result["valid"])
+        with tempfile.TemporaryDirectory() as root:
+            m = self._write(root, "musean", {"p1": "\n\n".join(long_s + f" {i}." for i in range(4)) + "\n"})
+            p = self._write(root, "plain", {"p1": "\n\n".join(long_s.replace("walked", "strolled") + f" {i}." for i in range(4)) + "\n"})
+            self.assertFalse(independence.screen(m, p, min_contrast=0.15)["valid"])
 
     def test_screen_cli_exit_status_and_rewrite_orders(self):
-        base = "she opened the door and looked out at the quiet garden before the first light of morning arrived "
         with tempfile.TemporaryDirectory() as root:
-            m = self._write(root, "musean", {"p1": "\n\n".join(base + str(i) for i in range(4)) + "\n"})
-            p = self._write(root, "plain", {"p1": "\n\n".join(base + str(i) for i in range(4)) + "\n"})
+            m = self._write(root, "musean", {"p1": self._paras(4)})
+            p = self._write(root, "plain", {"p1": self._paras(4)})
             out = Path(root) / "orders"
             with contextlib.redirect_stdout(io.StringIO()):
                 code = main(["packets", "screen", m, p, "--rewrite-orders", str(out), "--json"])

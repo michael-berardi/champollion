@@ -4,6 +4,13 @@ Changes are recorded in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 Champollion enforces mechanical requirements and records judgement (VER-1). It does not translate or certify sense. The dated 1.0.0 entry records release contents, not approval to publish; SPEC.md remains a working specification until publication is approved.
 
+## [1.12.1] - 2026-12-09
+
+### Changed
+
+- `champollion packets screen` is a distinctness diagnostic, not a percentage gate. The 1.12.0 screen failed any packet with more than 25% of paragraphs sharing a ten-word run, an arbitrary limit (Mouseia's published pairs have a median of about two thirds of paragraphs sharing such a run). It now reports run-coverage median and 90th percentile, near-copy paragraphs (coverage of 80% or more by runs of 8+ tokens, the only default failure, allowance `--max-near-copy` 0.10), and register contrast (mean sentence length and long-word share). `--min-contrast` is an optional project gate. Options `--ngram`, `--limit` and `--pool` are replaced by `--run`, `--max-near-copy` and `--min-contrast`.
+- Packet instructions ask for each register's own best translation in its own spirit instead of quoting an overlap percentage.
+
 ## [1.12.0] - 2026-12-09
 
 ### Added

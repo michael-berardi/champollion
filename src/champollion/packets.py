@@ -93,7 +93,7 @@ def packet_documents(work: Any, profile: Any, register_id: str, units: str, root
                 f"Register: {register.label} (`{register.id}`)\n\nDefinition: {definition}\n\n"
                 "## Constraints\n\n"
                 "- WRK-1: Translate this complete source unit, preserving its source form and lacunae.\n"
-                "- WRK-2: Work directly from Original, independently of every other register. Another register of this work is screened for shared ten-word runs; keep that overlap under 25% of paragraphs by choosing your own sentence boundaries, clause order and wording.\n"
+                "- WRK-2: Work directly from Original, independently of every other register. Make this register's own best translation in its own spirit as the register definition describes it; do not start from, echo or lightly reword another register.\n"
                 "- WRK-3: Preserve every source reference marker unchanged and in order.\n"
                 "- WRK-4: Add no explanation and never fill a gap with a neighboring paraphrase.\n"
                 "- Keep deliberate blanks as —— and genuine damage as [illegible in the source].\n"
