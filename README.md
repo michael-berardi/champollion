@@ -1,5 +1,14 @@
 # Champollion
 
+[![Latest release](https://img.shields.io/github/v/release/michael-berardi/champollion?style=flat-square&label=release)](https://github.com/michael-berardi/champollion/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white)](#install-and-try-it)
+[![Offline](https://img.shields.io/badge/verification-offline-555?style=flat-square)](#what-the-tools-check)
+
+**Translate a complete work from its original, keep the evidence beside it, and verify structure offline.**
+
+[Install](#install-and-try-it) · [Start a translation](#start-a-translation) · [What the tools check](#what-the-tools-check) · [Privacy](#privacy)
+
 Champollion is a translation protocol and offline Python toolkit for editors and translators working on complete texts. Keep the original, independent translations, source evidence, and review records together. Check structure and provenance before publication without uploading your texts or calling a model.
 
 Profiles choose the languages, edition styles, and applicable checks. The included Latin-to-Spanish example shows two independent translations from one original. Passing mechanical checks does not establish translation quality or approve publication: that requires recorded editorial review.
@@ -95,6 +104,8 @@ The toolkit also prepares source-only collaborator tasks, assembles returned sec
 
 Checks, review, and summary tools support macOS, Linux, and Windows. The export CLI requires Chrome or Chromium for both formats, including EPUB covers; PDF additionally needs Poppler. Both export paths use POSIX process-group handling, so use macOS or Linux for export.
 
+If Champollion helped keep a translation project verifiable and organized, starring the repo helps other editors and scholars find it. Rough edges → [open an issue](https://github.com/michael-berardi/champollion/issues).
+
 ## Reference and contributing
 
 See [verification](docs/verification.md), [provenance](docs/provenance.md), [adoption and vendoring](docs/adopting.md), and the [migration policy](docs/migration-policy.md).
@@ -114,4 +125,6 @@ Code is [MIT-licensed](LICENSE). The specification and documentation are [CC BY 
 
 ---
 
-Part of [Pareto Cybernetics](https://paretocybernetics.com/projects/champollion/): free, private, open-source tools for working with AI agents.
+**Works well with** [Skribi](https://github.com/michael-berardi/skribi) (continuous reader for long works & Mouseia editions) · [Retex](https://github.com/michael-berardi/retex) (Markdown vault CLI) · [Concept](https://github.com/michael-berardi/concept) (Markdown workspace) · [All projects →](https://github.com/michael-berardi)
+
+Part of [Pareto Cybernetics](https://paretocybernetics.com/projects/champollion/): free, private, open-source software.
