@@ -135,7 +135,8 @@ def _parser() -> argparse.ArgumentParser:
     sc.add_argument("--require", action="store_true")
     sc.add_argument("--lang")
     _json_flag(sc)
-    summary.add_parser("schema")
+    ss = summary.add_parser("schema")
+    ss.add_argument("--version", type=int, choices=(1, 2), default=1)
     vendor = commands.add_parser("vendor")
     vendor.add_argument("--into", required=True)
     vendor.add_argument("--tag")
@@ -314,7 +315,7 @@ def _summary(args: argparse.Namespace) -> int:
     from .summary import summary_prompt_spec, section_units, basis_hash, validate, _section, load_work as parse_work
     from .findings import Finding, findings_json, format_finding
     if args.summary_command == "schema":
-        print(json.dumps(summary_prompt_spec(), ensure_ascii=False, indent=2))
+        print(json.dumps(summary_prompt_spec(getattr(args, "version", 1)), ensure_ascii=False, indent=2))
         return 0
     if args.summary_command == "units":
         work = parse_work(args.work)

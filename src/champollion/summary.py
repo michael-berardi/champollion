@@ -143,13 +143,7 @@ def passage_in(quote, unit_text):
 _CLOSERS = "\"'”’»」』）)]}〉》】"
 
 
-def ending_problem(text, sentence=False):
-    """Why a reader-facing text ends badly ("" when it does not).
-
-    Cut off: it ends with an ellipsis, a comma, semicolon, colon or dash. With
-    ``sentence`` it must also end with sentence punctuation. A quotation that
-    itself ends in an ellipsis, inside closing quotes, is not cut off.
-    """
+def _single_ending_problem(text, sentence=False):
     if not isinstance(text, str) or not text.strip(): return ""
     text = text.rstrip()
     if re.search(r"(?:…|\.{3,})[" + re.escape(_CLOSERS) + r"]\s*$", text): return ""
@@ -157,6 +151,24 @@ def ending_problem(text, sentence=False):
     if re.search(r"(?:…|\.{3,}|[,;:，；：、—–])$", end): return "ends cut off"
     if sentence and not re.search(r"[.!?。！？]$", end): return "does not end a sentence"
     return ""
+
+
+def ending_problem(text, sentence=False):
+    """Why a reader-facing text ends badly ("" when it does not).
+
+    Cut off: it ends with an ellipsis, a comma, semicolon, colon or dash. With
+    ``sentence`` it must also end with sentence punctuation. Multi-paragraph text
+    (separated by blank lines) is checked paragraph by paragraph. A quotation that
+    itself ends in an ellipsis, inside closing quotes, is not cut off.
+    """
+    if not isinstance(text, str) or not text.strip(): return ""
+    if "\n\n" in text:
+        for para in re.split(r"\n[ \t]*\n+", text.strip()):
+            problem = _single_ending_problem(para, sentence)
+            if problem:
+                return problem
+        return ""
+    return _single_ending_problem(text, sentence)
 
 
 def blurb_limit(text):
@@ -174,21 +186,39 @@ def _obj(props, required=None):
     return {"type": "object", "properties": props, "required": list(props) if required is None else required, "additionalProperties": False}
 
 
-def summary_prompt_spec():
-    """Return the draft-2020-12 schema for operator-supplied content."""
+def summary_prompt_spec(version=1):
+    """Return the draft-2020-12 schema for operator-supplied content (version 1 or 2)."""
     s, number = _str(), {"type": "integer", "minimum": 1}
     numbers, strings = _arr(number), _arr(s)
     idea = _obj({"id": s, "title": s, "explanation": s, "units": numbers})
-    unit = _obj({"n": number, "label": {"type": "string"}, "summary": s, "ideas": strings})
     figure = _obj({"name": s, "role": s, "units": numbers})
     term = _obj({"term": s, "source_term": {"type": "string"}, "meaning": s, "units": numbers})
     passage = _obj({"unit": number, "text": s, "why": s})
     facts = _obj({k: {"type": "string"} for k in ("form", "genre", "composed", "setting", "narrator", "structure")}, [])
+    related = _obj({"work": s, "relation": {"type": "string", "enum": ["same-author", "responds-to", "answered-by", "influenced-by", "influences", "shares-theme", "same-tradition", "same-form"]}, "note": s})
+    if version == 2:
+        unit = _obj({"n": number, "label": {"type": "string"}, "summary": {"type": "string"}, "ideas": strings},
+                    ["n", "label", "ideas"])
+        nav_entry = _obj({"title": s, "from": number, "to": number, "summary": s})
+        nav = _obj({"mode": {"type": "string", "enum": ["none", "units", "ranges"]},
+                    "entries": _arr(nav_entry, 0)}, ["mode"])
+        summary = _obj({"blurb": s, "gist": {"type": "string"}, "overview": s,
+                        "spoiler_overview": {"type": "string"}, "context": {"type": "string"},
+                        "key_facts": facts, "key_ideas": _arr(idea, 0, 12), "navigation": nav,
+                        "units": _arr(unit, 1), "figures": _arr(figure, 0, 40),
+                        "terms": _arr(term, 0, 30), "passages": _arr(passage, 0, 10)},
+                       ["blurb", "overview", "key_facts", "key_ideas", "units", "figures", "terms", "passages"])
+        index = _obj({"genres": strings, "forms": strings, "themes": _arr(s, 0, 15), "concepts": _arr(s, 0, 20),
+                      "people": strings, "places": strings, "period": {"type": "string"},
+                      "keywords": _arr(s, 0, 25), "related": _arr(related)})
+        return {"$schema": "https://json-schema.org/draft/2020-12/schema", **_obj({"summary": summary, "index": index})}
+    if version != 1:
+        raise ChampollionError(f"unsupported summary schema version: {version!r}", cause="SUM-SCHEMA")
+    unit = _obj({"n": number, "label": {"type": "string"}, "summary": s, "ideas": strings})
     summary = _obj({"gist": s, "overview": s, "context": s, "key_facts": facts,
                     "key_ideas": _arr(idea, 3, 12), "units": _arr(unit, 1), "figures": _arr(figure, 0, 40),
                     "terms": _arr(term, 0, 30), "passages": _arr(passage, 0, 10), "blurb": s},
                    ["gist", "overview", "context", "key_facts", "key_ideas", "units", "figures", "terms", "passages"])
-    related = _obj({"work": s, "relation": {"type": "string", "enum": ["same-author", "responds-to", "answered-by", "influenced-by", "influences", "shares-theme", "same-tradition", "same-form"]}, "note": s})
     index = _obj({"genres": strings, "forms": strings, "themes": _arr(s, 3, 15), "concepts": _arr(s, 0, 20),
                   "people": strings, "places": strings, "period": s, "keywords": _arr(s, 0, 25), "related": _arr(related)})
     return {"$schema": "https://json-schema.org/draft/2020-12/schema", **_obj({"summary": summary, "index": index})}
@@ -200,10 +230,12 @@ def validate(summary_obj, work, profile, corpus_ids=set(), *, lang=None):
     wid = work.front.get("slug") or Path(work.path).stem
     def add(code, path, message, severity="error"):
         findings.append(Finding(code, code, severity, f"{path}: {message}", work=wid))
-    prompt = summary_prompt_spec()
+    is_v2 = isinstance(summary_obj, dict) and summary_obj.get("schema") == "champollion-summary/2"
+    prompt = summary_prompt_spec(2 if is_v2 else 1)
     props = dict(prompt["properties"])
     s = _str()
-    props.update(schema={"type": "string", "const": "champollion-summary/1"}, work=s, title=s, author=s,
+    schema_const = "champollion-summary/2" if is_v2 else "champollion-summary/1"
+    props.update(schema={"type": "string", "const": schema_const}, work=s, title=s, author=s,
                  basis=_obj({"register": s, "sha256": s, "units": {"type": "integer", "minimum": 1}, "unit_sha256": _arr(s)}, ["register", "sha256", "units"]),
                  lang={"type": "string"}, model={"type": "string"}, edition_source_sha256={"type": "string"},
                  aid=s, generated=s, review=_obj({"status": s, "by": s, "date": s, "notes": s}, ["status"]))
@@ -268,7 +300,8 @@ def validate(summary_obj, work, profile, corpus_ids=set(), *, lang=None):
     summary = obj.get("summary") if isinstance(obj.get("summary"), dict) else {}
     def length(value, limit, path):
         if isinstance(value, str) and word_count(value) > limit: add("SUM-LENGTH", path, f"exceeds {limit} words")
-    for k, limit in (("gist",45),("overview",300),("context",180)): length(summary.get(k), limit, "summary."+k)
+    limits = (("gist",45),("overview",450 if is_v2 else 300),("spoiler_overview",450),("context",180))
+    for k, limit in limits: length(summary.get(k), limit, "summary."+k)
     blurb = summary.get("blurb")
     if isinstance(blurb, str):
         limit = blurb_limit(blurb)
@@ -276,7 +309,7 @@ def validate(summary_obj, work, profile, corpus_ids=set(), *, lang=None):
     def truncated(value, path, sentence=False):
         problem = ending_problem(value, sentence)
         if problem: add("SUM-TRUNCATED", path, problem)
-    for k in ("gist", "overview", "context", "blurb"):
+    for k in ("gist", "overview", "spoiler_overview", "context", "blurb"):
         truncated(summary.get(k), "summary." + k, True)
     facts = summary.get("key_facts")
     if isinstance(facts, dict):
@@ -296,10 +329,34 @@ def validate(summary_obj, work, profile, corpus_ids=set(), *, lang=None):
         if idea.get("units") == []: add("SUM-XREF", f"summary.key_ideas[{i}].units", "empty units", "warn")
         if isinstance(idea.get("id"), str) and not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", idea["id"]): add("SUM-SCHEMA",f"summary.key_ideas[{i}].id","expected kebab slug")
     if body is not None and len(unit_items) != len(units): add("SUM-UNITS", "summary.units", "unit count differs")
+    nav = summary.get("navigation") if is_v2 and isinstance(summary.get("navigation"), dict) else None
+    nav_mode = nav.get("mode") if nav else "units"
+    if nav is not None:
+        nav_entries = nav.get("entries")
+        if nav_mode == "ranges":
+            if not isinstance(nav_entries, list) or not nav_entries:
+                add("SUM-NAV", "summary.navigation.entries", "ranges mode requires at least one range entry")
+            else:
+                prev_to = 0
+                for i, entry in enumerate(nav_entries):
+                    if not isinstance(entry, dict): continue
+                    lo, hi = entry.get("from"), entry.get("to")
+                    if type(lo) is int and type(hi) is int:
+                        if lo > hi or lo < 1 or (body is not None and hi > len(units)):
+                            add("SUM-NAV", f"summary.navigation.entries[{i}]", "invalid unit range")
+                        elif lo <= prev_to:
+                            add("SUM-NAV", f"summary.navigation.entries[{i}]", "ranges must be ascending and non-overlapping")
+                        prev_to = max(prev_to, hi)
+                    length(entry.get("summary"), 160, f"summary.navigation.entries[{i}].summary")
+                    truncated(entry.get("summary"), f"summary.navigation.entries[{i}].summary", True)
+        elif isinstance(nav_entries, list) and nav_entries:
+            add("SUM-NAV", "summary.navigation.entries", f"{nav_mode} mode must not include range entries")
     for i, u in enumerate(unit_items):
         if not isinstance(u, dict): continue
         if body is not None and (i >= len(units) or u.get("n") != units[i][0]): add("SUM-UNITS",f"summary.units[{i}].n","unit order differs")
         if body is not None and i < len(units) and u.get("label") != units[i][1]: add("SUM-UNITS",f"summary.units[{i}].label","heading differs")
+        if is_v2 and nav_mode == "units" and len(unit_items) > 1 and not str(u.get("summary") or "").strip():
+            add("SUM-UNITS", f"summary.units[{i}].summary", "must not be empty in units navigation mode")
         length(u.get("summary"),160,f"summary.units[{i}].summary")
         truncated(u.get("summary"), f"summary.units[{i}].summary", True)
         for ident in u.get("ideas", []) if isinstance(u.get("ideas"), list) else []:
