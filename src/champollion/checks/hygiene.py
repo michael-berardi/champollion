@@ -27,6 +27,11 @@ CHATTER_LINE = re.compile(
 )
 ES_ENGLISH_DASH = re.compile(r"[.?!,:;]—")
 CJK_ASCII_PUNCT = re.compile(r"[\u3400-\u9fff\u3040-\u30ff][,;:?!]|[,;:?!][\u3400-\u9fff\u3040-\u30ff]")
+NAMED_FOOTNOTE_TOKEN = re.compile(r"\[\^[A-Za-z0-9_-]+\]")
+STRONG_MARKUP = re.compile(r"\*\*[^*\n]+\*\*")
+RAW_FN_LINE = re.compile(r"^(?:\d+\)\s+\S|Footnote\s+\d+:)")
+BARE_SUPERSCRIPT = re.compile(r"[¹²³⁴⁵⁶⁷⁸⁹⁰]")
+SOURCE_CITE_LEAK_DE = re.compile(r"\b(?:Vgl\.|vgl\.|a\.\s*a\.\s*O\.|S\.\s*\d+\s*ff?\.|Bd\.\s*[IVX\d]+|Hrsg\.\s*v\.)")
 
 
 def enabled(profile: Any) -> bool:
@@ -60,6 +65,7 @@ def run(ctx: Context) -> List[Finding]:
                 if line.lstrip().startswith("<!--"):
                     continue
                 scanned = mask_marks(line, paired) if paired else line
+                scanned = NAMED_FOOTNOTE_TOKEN.sub("", STRONG_MARKUP.sub("", scanned))
                 args = {"unit": unit.title, "register": register.id, "line": number}
                 if ctx.profile.checks.debris:
                     if OCR_MARKER.search(line):
@@ -86,6 +92,14 @@ def run(ctx: Context) -> List[Finding]:
                     result.append(finding(ctx, "VER-ELLIPSIS", "REG-9",
                                           f"{label} line {number}: use a single “…”",
                                           severity=ctx.profile.checks.ellipsis, **args))
+                if ctx.profile.checks.debris and lang and lang != "de" and (ctx.work.front.get("language", "").lower() in ("de", "german", "")):
+                    cite_hit = SOURCE_CITE_LEAK_DE.search(line)
+                    if cite_hit:
+                        result.append(finding(
+                            ctx, "VER-SOURCE-CITE-LEAK", "VER-6",
+                            f"{label} line {number}: untranslated German citation abbreviation {cite_hit.group(0)!r}",
+                            **args,
+                        ))
                 if ctx.profile.checks.locale_punctuation:
                     if lang == "es":
                         dash = ES_ENGLISH_DASH.search(line)
@@ -99,6 +113,17 @@ def run(ctx: Context) -> List[Finding]:
                             result.append(finding(ctx, "VER-PUNCT-LOCALE", "REG-9",
                                                   f"{label} line {number}: ASCII punctuation adjacent to CJK {ascii_p.group(0)!r}",
                                                   **args))
+            if ctx.profile.checks.debris:
+                raw_fns = [n for n, ln in unit.lines if RAW_FN_LINE.match(ln.strip())]
+                sup_lines = [n for n, ln in unit.lines if not RAW_FN_LINE.match(ln.strip()) and BARE_SUPERSCRIPT.search(ln)]
+                if len(raw_fns) >= 2 and len(sup_lines) >= 2:
+                    result.append(finding(
+                        ctx, "VER-RAW-FOOTNOTES", "VER-6",
+                        f"{label}: {len(raw_fns)} raw inline footnote line(s) paired with bare Unicode superscripts; "
+                        f"use structured [^key] / [^key]: footnotes",
+                        unit=unit.title, register=register.id, line=raw_fns[0],
+                        evidence={"raw_footnote_lines": len(raw_fns), "superscript_lines": len(sup_lines)},
+                    ))
             if ctx.profile.checks.locale_punctuation and lang == "es":
                 unit_body = "\n".join(text for _, text in unit.lines if not text.lstrip().startswith("<!--"))
                 u_args = {"unit": unit.title, "register": register.id, "line": unit.line}
