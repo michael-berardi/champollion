@@ -16,7 +16,7 @@ original synthetic defects and controls, never copies presented as historical te
 | **SRC-3 Complete works only** | Completeness/scope declarations; actual boundaries are judgement | [`tests/test_checks.py`](../tests/test_checks.py) (`ProvenanceRightsTests`) | `Work front matter` |
 | **SRC-4 Rights gate** | SRC-RIGHTS and separate rights status; legal basis is judgement | [`tests/test_checks.py`](../tests/test_checks.py) (`ProvenanceRightsTests`) | `rights.allowed` |
 | **SRC-5 Primary source only** | Direct-source account and disclosed aid use: judgement | No automated semantic test | `Source and review records` |
-| **SRC-6 Reproducible cleaning** | Record cleaning decisions and regenerate/compare: project review | No automatic transformation execution | `Source cleaning record` |
+| **SRC-6 Reproducible cleaning** | Record cleaning decisions and regenerate/compare: project review; `source compare` lists the words a second witness prints differently | [`tests/test_witness.py`](../tests/test_witness.py); no automatic transformation execution | `Source cleaning record` |
 | **SRC-7 Source registry** | SRC-7 checks provider reference; full registry suitability is project review | [`tests/test_checks.py`](../tests/test_checks.py) (`ProvenanceRightsTests`) | `Source provider record` |
 | **SRC-8 Snapshot integrity** | SRC-8 and SRC-HASH-MISMATCH check local bytes | [`tests/test_checks.py`](../tests/test_checks.py) (`ProvenanceRightsTests`) | `Snapshot and sha256` |
 ## SEG

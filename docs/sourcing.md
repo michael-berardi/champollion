@@ -28,6 +28,16 @@ A catalog number names an object; its paired hash fixes the captured content. A 
 
 Mouseia's Ali Baba record identifies stored page wikitext, `corpus/raw/ali-baba/clean.py`, revision evidence and correction decisions. It distinguishes accepted misprint corrections from changes to Galland's historic present (`corpus/SOURCES.md`, Ali Baba record). This is the level of detail needed to reproduce editorial cleaning, not merely a note saying “markup removed.”
 
+### Check that the transcription follows the printing it names
+
+A transcription can cite one edition and carry the words of another. Mouseia's French export of Montesquieu's *Lettres persanes* names the 1873 printing on every page and differs from it in 347 places: “une fleur qui *fleurit* et renaît” where the page prints “*périt* et renaît”. The revision, the digest and the length were all in order. Compare the Original with a second witness of the same printing before translating:
+
+```sh
+champollion source compare corpus/work.md witness.txt --start "First words" --end "last words"
+```
+
+Use an independent proofread transcription where one exists, or OCR of the page images with `--ocr`. Declare known spelling habits with `--fold ois=ais` rather than reading past them. Read each variant against the page, keep the printer's own misprints out, and record the corrections as data the cleaning script applies, so the raw export stays unmodified and Original stays reproducible. The command is a diagnostic; `--max-per-1000` makes it a gate for a project that declares a limit.
+
 ### Extracting a Deutsches Textarchiv (DTA) TEI edition
 
 DTA editions are page-faithful TEI with line breaks, hyphenation signs and running furniture kept. Mouseia's extractor for Stirner's 1845 *Der Einzige und sein Eigenthum* (`corpus/raw/stirner-einzige/extract.py`, 1230 paragraphs) met these traps; review each against the raw file rather than assuming a generic converter handles them:

@@ -42,6 +42,15 @@ def _parser() -> argparse.ArgumentParser:
     add.add_argument("--root", default=".")
     add.add_argument("--replace", action="store_true")
     _json_flag(add)
+    compare = source.add_parser("compare", help="list the words an Original and a second witness of its printing do not share")
+    compare.add_argument("original", help="a work document (its Original section) or a plain text")
+    compare.add_argument("witness", help="plain text of the same printing: another transcription or OCR of its pages")
+    compare.add_argument("--start", help="first words of the compared stretch in the witness")
+    compare.add_argument("--end", help="last words of the compared stretch in the witness")
+    compare.add_argument("--ocr", action="store_true", help="drop variants whose witness words occur nowhere else")
+    compare.add_argument("--fold", action="append", default=[], metavar="OLD=NEW", help="treat two spellings as one; repeatable")
+    compare.add_argument("--max-per-1000", type=float, help="optional: fail above this many changed words per 1000")
+    _json_flag(compare)
     for name in ("check", "lint"):
         check = commands.add_parser(name)
         check.add_argument("paths", nargs="*")
@@ -503,6 +512,12 @@ def _dispatch(args: argparse.Namespace) -> int:
     if command == "init":
         result = _init(args.directory)
         _emit(result, args.json, f"initialized {result['root']}")
+    elif command == "source" and args.source_command == "compare":
+        from . import witness
+        result = witness.compare(args.original, args.witness, start=args.start, end=args.end, ocr=args.ocr,
+                                 folds=args.fold, max_per_1000=args.max_per_1000)
+        _emit(result, args.json, witness.render(result))
+        return int(not result["valid"])
     elif command == "source":
         root = Path(args.root).resolve()
         profile = _profile(root) if args.url is None else None

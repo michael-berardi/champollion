@@ -4,6 +4,12 @@ Changes are recorded in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 Champollion enforces mechanical requirements and records judgement (VER-1). It does not translate or certify sense. The dated 1.0.0 entry records release contents, not approval to publish; SPEC.md remains a working specification until publication is approved.
 
+## [1.14.0] - 2026-12-21
+
+### Added
+
+- `champollion source compare ORIGINAL WITNESS`: lists, with its unit and context, every word an Original and a second witness of the same printing do not share, and the changed words per 1000. A free transcription can cite one edition and carry the words of another; its hash, revision and length checks all pass, and only a second witness shows it. `--ocr` drops recognition noise, `--fold OLD=NEW` declares a spelling equivalence, `--start` and `--end` bound the compared stretch, and `--max-per-1000` makes the diagnostic a gate. It never changes the Original: a variant can be the printer’s own misprint.
+
 ## [1.13.1] - 2026-12-21
 
 ### Fixed
