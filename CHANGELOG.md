@@ -4,6 +4,12 @@ Changes are recorded in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 Champollion enforces mechanical requirements and records judgement (VER-1). It does not translate or certify sense. The dated 1.0.0 entry records release contents, not approval to publish; SPEC.md remains a working specification until publication is approved.
 
+## [1.13.1] - 2026-12-21
+
+### Fixed
+
+- `SEG-NOTE-PARITY` counts a footnote call that stands before a colon (`two things[^4]: …`). 1.13.0 read it as the start of a note, so a faithful colon was reported as a lost call.
+
 ## [1.13.0] - 2026-12-21
 
 ### Added

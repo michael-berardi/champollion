@@ -67,7 +67,8 @@ def mask_marks(line: str, paired: Set[str]) -> str:
 
 
 # Named footnotes: `[^key]` in the text and one `[^key]: note` line per key.
-NAMED_CALL = re.compile(r"\[\^([^\]\s]+)\](?!:)")
+# A call may stand before a colon ("deux choses[^4]: …"); only a line that starts with `[^key]:` is a note.
+NAMED_CALL = re.compile(r"(?:(?<!^)\[\^|^\[\^(?=[^\]\s]+\](?!:)))([^\]\s]+)\]", re.M)
 NAMED_NOTE = re.compile(r"^\[\^([^\]\s]+)\]:[ \t]*(.*)$", re.M)
 
 

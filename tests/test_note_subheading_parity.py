@@ -39,6 +39,11 @@ class NoteAndSubheadingParityTests(unittest.TestCase):
     def test_calls_may_move_inside_a_sentence(self):
         self.assertEqual(self.codes(GOOD), [])
 
+    def test_call_before_a_colon_is_a_call(self):
+        source = "Il fit deux choses[^4]: il combattit.\n\n[^4]: Appien."
+        self.assertIsNone(named_note_mismatch(source, "He did two things[^4]: he fought.\n\n[^4]: Appian."))
+        self.assertEqual(named_note_mismatch(source, "He did two things: he fought.\n\n[^4]: Appian.")["missing"], ["4"])
+
     def test_lost_call(self):
         self.assertEqual(self.codes(GOOD.replace("think[^1]", "think")), [("SEG-NOTE-PARITY", "musean")])
 
