@@ -4,6 +4,15 @@ Changes are recorded in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 Champollion enforces mechanical requirements and records judgement (VER-1). It does not translate or certify sense. The dated 1.0.0 entry records release contents, not approval to publish; SPEC.md remains a working specification until publication is approved.
 
+## [1.13.0] - 2026-12-21
+
+### Added
+
+- `SEG-NOTE-PARITY`: every named footnote call (`[^key]`) and note line (`[^key]: …`) of a source unit must be in each aligned register, once, with text. Calls may move inside a sentence; note lines keep their order.
+- `SEG-SUBHEADING` (warning): a unit whose `####` subheadings are lost, merged or left in the source language.
+- Structure and hygiene gates for unmarked structural headings (`SEG-UNMARKED-STRUCTURE`), headings joined to prose (`SEG-MERGED-HEADING`), title-page boilerplate (`SEG-TITLE-DEBRIS`), raw inline footnotes (`VER-RAW-FOOTNOTES`) and German citation abbreviations left in a translation.
+- `champollion-summary/2`: multi-paragraph prose, optional sections, `spoiler_overview` and navigation modes.
+
 ## [1.12.1] - 2026-12-09
 
 ### Changed

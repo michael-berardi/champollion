@@ -8,7 +8,8 @@ Star labels are matched as whole tokens, so ``*)`` never matches inside ``**)``.
 from __future__ import annotations
 
 import re
-from typing import Iterable, List, Set
+from collections import Counter
+from typing import Iterable, List, Optional, Set
 
 NOTE_LINE = re.compile(r"^\[Note ([^\[\]\s]{1,8})\](?=\s|$)")
 STAR_MARK = re.compile(r"(?<!\*)\*{1,4}\)")
@@ -63,3 +64,26 @@ def mask_marks(line: str, paired: Set[str]) -> str:
         start, end = note.span(1)
         line = line[:start] + " " * (end - start) + line[end:]
     return STAR_MARK.sub(lambda m: " " * len(m.group(0)) if m.group(0) in paired else m.group(0), line)
+
+
+# Named footnotes: `[^key]` in the text and one `[^key]: note` line per key.
+NAMED_CALL = re.compile(r"\[\^([^\]\s]+)\](?!:)")
+NAMED_NOTE = re.compile(r"^\[\^([^\]\s]+)\]:[ \t]*(.*)$", re.M)
+
+
+def named_note_mismatch(source: str, target: str) -> Optional[dict]:
+    """First difference between the named footnotes of a source unit and of its translation, or None.
+
+    Calls are compared as a multiset, because word order may move a call inside its sentence. Note lines keep
+    the source order, and a note that has text in the source may not be empty in the translation.
+    """
+    want, have = Counter(NAMED_CALL.findall(source)), Counter(NAMED_CALL.findall(target))
+    if want != have:
+        return {"kind": "calls", "missing": sorted((want - have).elements()), "extra": sorted((have - want).elements())}
+    expected, actual = NAMED_NOTE.findall(source), NAMED_NOTE.findall(target)
+    keys, found = [k for k, _ in expected], [k for k, _ in actual]
+    if keys != found:
+        return {"kind": "notes", "missing": [k for k in keys if k not in found], "extra": [k for k in found if k not in keys],
+                "order": sorted(keys) == sorted(found)}
+    empty = [k for (k, a), (_, b) in zip(expected, actual) if a.strip() and not b.strip()]
+    return {"kind": "empty", "missing": empty, "extra": []} if empty else None

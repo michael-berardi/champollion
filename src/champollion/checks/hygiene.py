@@ -28,7 +28,6 @@ CHATTER_LINE = re.compile(
 ES_ENGLISH_DASH = re.compile(r"[.?!,:;]—")
 CJK_ASCII_PUNCT = re.compile(r"[\u3400-\u9fff\u3040-\u30ff][,;:?!]|[,;:?!][\u3400-\u9fff\u3040-\u30ff]")
 NAMED_FOOTNOTE_TOKEN = re.compile(r"\[\^[A-Za-z0-9_-]+\]")
-STRONG_MARKUP = re.compile(r"\*\*[^*\n]+\*\*")
 RAW_FN_LINE = re.compile(r"^(?:\d+\)\s+\S|Footnote\s+\d+:)")
 BARE_SUPERSCRIPT = re.compile(r"[¹²³⁴⁵⁶⁷⁸⁹⁰]")
 SOURCE_CITE_LEAK_DE = re.compile(r"\b(?:Vgl\.|vgl\.|a\.\s*a\.\s*O\.|S\.\s*\d+\s*ff?\.|Bd\.\s*[IVX\d]+|Hrsg\.\s*v\.)")
@@ -65,7 +64,7 @@ def run(ctx: Context) -> List[Finding]:
                 if line.lstrip().startswith("<!--"):
                     continue
                 scanned = mask_marks(line, paired) if paired else line
-                scanned = NAMED_FOOTNOTE_TOKEN.sub("", STRONG_MARKUP.sub("", scanned))
+                scanned = NAMED_FOOTNOTE_TOKEN.sub("", scanned)
                 args = {"unit": unit.title, "register": register.id, "line": number}
                 if ctx.profile.checks.debris:
                     if OCR_MARKER.search(line):

@@ -83,16 +83,24 @@ PERSONAL = re.compile(
 # Documented exceptions: (relative file, text the line contains, why it stays).
 # No whole-line exceptions: a repository URL must not hide unrelated personal text.
 ALLOWED = ()
-# Only this repository identity is public metadata, not a personal preference.
+# Only this repository identity (and its release badge) is public metadata, not a personal preference. The README's
+# "Works well with" line links three named sibling projects and the owner page; any other repository stays a hit.
 OWN_REPOSITORY = re.compile(
     r"https://github\.com/michael-berardi/champollion(?:\.git)?"
     r"(?=$|[/@#?\s\"\')])"
+    r"|https://img\.shields\.io/github/v/release/michael-berardi/champollion(?=[?)])"
+    r"|https://github\.com/michael-berardi(?:/(?:skribi|retex|concept))?(?=\))"
 )
 
 
 def without_repository(text):
     return OWN_REPOSITORY.sub("repository", text)
 
+
+
+# Mouseia is the public library whose work format this package documents and reads (adapters/mouseia.py, SPEC.md), so
+# an operator's private list may name it for other repositories without failing this one.
+PUBLIC_FORMAT = "mouseia"
 
 
 def load_private_terms(path=None):
@@ -102,6 +110,7 @@ def load_private_terms(path=None):
     except FileNotFoundError:
         return None
     terms = [line.strip() for line in lines if line.strip() and not line.strip().startswith("#")]
+    terms = [term for term in terms if term.lower() != PUBLIC_FORMAT]
     if not terms:
         return None
     patterns = [(r"\b" if term[0].isalnum() or term[0] == "_" else "")

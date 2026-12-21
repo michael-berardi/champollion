@@ -4,8 +4,8 @@ title: "Champollion protocol"
 authors:
   - family-names: Example
     given-names: Alex
-version: 1.12.1
-date-released: "2026-12-01"
+version: 1.13.0
+date-released: "2026-12-21"
 url: "https://github.com/michael-berardi/champollion"
 repository-code: "https://github.com/michael-berardi/champollion"
 license: CC-BY-4.0

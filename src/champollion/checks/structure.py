@@ -64,6 +64,8 @@ def run(ctx: Context) -> List[Finding]:
                                   f"{register.label} unit count differs from Original: {len(actual)} != {len(expected)}",
                                   register=register.id, line=section.line,
                                   evidence={"expected": len(expected), "actual": len(actual)}))
+        if original is not None and register.alignment == "same-units" and expected == actual:
+            result.extend(_inner_parity(ctx, register, original, section))
     # Structural formatting hygiene: catch monolithic unsplit dumps, merged heading/prose paragraphs,
     # and raw title-page boilerplate left inside section bodies.
     sections_to_check = [("original", "Original", original)] if original is not None else []
@@ -113,6 +115,43 @@ def run(ctx: Context) -> List[Finding]:
 
 
 import re as _re
+
+from ..notes import named_note_mismatch
+
+_SUBHEADING = _re.compile(r"^(#{4,6}) +(.+?)[ \t]*$", _re.M)
+
+
+def _same_language(ctx: Context) -> bool:
+    """True when the source and target are known to be one language (a modernization keeps some headings)."""
+    source = (ctx.profile.source or {}).get("tag") or ctx.work.front.get("language", "")
+    target = (ctx.profile.target or {}).get("tag") or ""
+    return bool(source and target) and source.split("-")[0].lower() == target.split("-")[0].lower()
+
+
+def _inner_parity(ctx: Context, register: Any, original: Any, section: Any) -> List[Finding]:
+    """Named footnotes and subheadings of each unit, compared with the Original (unit titles already agree)."""
+    found: List[Finding] = []
+    for source, target in zip(original.units, section.units):
+        where = {"unit": source.title, "register": register.id, "line": target.line}
+        gap = named_note_mismatch(source.text, target.text)
+        if gap is not None:
+            what = {"calls": "footnote calls differ from the Original", "notes": "footnote lines differ from the Original",
+                    "empty": "a footnote is empty"}[gap["kind"]]
+            keys = ", ".join(f"[^{k}]" for k in (gap["missing"] or gap["extra"])[:6]) or "order"
+            found.append(finding(ctx, "SEG-NOTE-PARITY", "SEG-5", f"{register.label}: {what} ({keys})", evidence=gap, **where))
+        want, have = _SUBHEADING.findall(source.text), _SUBHEADING.findall(target.text)
+        if [level for level, _ in want] != [level for level, _ in have]:
+            found.append(finding(ctx, "SEG-SUBHEADING", "SEG-2",
+                                 f"{register.label}: {len(have)} subheading(s) for {len(want)} in the Original",
+                                 severity="warning", evidence={"expected": len(want), "actual": len(have)}, **where))
+        elif not _same_language(ctx):
+            same = [a for (_, a), (_, b) in zip(want, have) if a == b and len(_re.findall(r"[^\W\d_]{2,}", a)) >= 3]
+            if same:
+                found.append(finding(ctx, "SEG-SUBHEADING", "SEG-2",
+                                     f"{register.label}: {len(same)} subheading(s) left in the source language (e.g. {same[0]!r})",
+                                     severity="warning", evidence={"untranslated": same[:10]}, **where))
+    return found
+
 
 _MONOLITHIC_CHARS = 40_000
 _UNMARKED_HEADING = _re.compile(

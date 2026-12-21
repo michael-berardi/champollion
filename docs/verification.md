@@ -18,6 +18,8 @@ Thresholds below are the Mouseia parameters where language-specific. Other profi
 |---|---|---|
 | Required registers | `REG-1` | Any absent `required: true` register |
 | Structure | `SEG-PARITY` | With `structure: true`, any duplicate section or mismatch under the declared alignment policy |
+| Named footnotes | `SEG-NOTE-PARITY` | With `structure: true`, any `[^key]` call or `[^key]:` note of a source unit that is missing, extra, reordered (notes only) or empty in an aligned register |
+| Subheadings | `SEG-SUBHEADING` | With `structure: true`, a warning when the `####` levels of a unit differ from the Original, or a subheading of three or more words is unchanged in another language |
 | Coverage and endpoints | `SEG-COVERAGE` | With `coverage: true`, any missing or empty aligned target unit, missing boundary-marker evidence, or omitted deliberate blank |
 | Short-unit outlier | `VER-SHORT-UNIT` | `short_unit_ratio: 0.5`; source length ≥ `min_source_chars: 1500`; ≥ `min_units_for_ratio: 3` eligible units; target/source ratio strictly below 0.5 × median |
 | Ordered numbering and line alignment | `SEG-NUMBERING` | With `numbering: true`, any mismatch in ordered source/target marker sequences or required one-to-one lines |
@@ -51,6 +53,8 @@ Use `check` or its alias `lint` for checks, `report` for the project report, and
 Apply each edition's policy: `same-units` compares titles and order; `by-position` uses declared positional alignment rather than requiring identical titles; `none` makes no unit-alignment claim. Historical editions retain their own divisions under SEG-7.
 
 Mouseia's `seed/build.mjs`, `requireCompleteEdition()`, requires nonempty house editions and compares their ordered `###` headings with the original. This catches changed headings, not untranslated content behind matching headings. Read `SEG-PARITY` as a structural difference to repair, never as a diagnosis of sense.
+
+Inside matching units, `SEG-NOTE-PARITY` compares named footnotes. Calls are compared as a multiset, because word order may move a call within its sentence; note lines keep the source order. `SEG-SUBHEADING` warns about lost, merged or untranslated `####` lines. Both exist because Mouseia's *The Spirit of the Laws* came back from translation with 301 chapter titles still in French and matching unit headings, and because published editions of other works had lost footnote calls that no gate reported. Neither says whether a note or title is translated well.
 
 ## VER-3 Coverage gate
 
