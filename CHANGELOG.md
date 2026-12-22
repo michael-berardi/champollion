@@ -4,6 +4,13 @@ Changes are recorded in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 Champollion enforces mechanical requirements and records judgement (VER-1). It does not translate or certify sense. The dated 1.0.0 entry records release contents, not approval to publish; SPEC.md remains a working specification until publication is approved.
 
+## [1.15.0] - 2026-12-21
+
+### Added
+
+- `SEG-REPEATED-HEADING` (warning): a unit whose first paragraph is only its own number or title again, as the page printed it (`CHAPITRE IV.` under `### Chapter IV`). Readers see the heading twice.
+- `SEG-ITALIC-FLIP` (warning): a paragraph whose italics turned over, usually at a page break of the transcription, so that the roman words are marked and the italic ones are not. Every aligned register copies the fault from the Original.
+
 ## [1.14.0] - 2026-12-21
 
 ### Added

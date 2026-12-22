@@ -99,6 +99,28 @@ def run(ctx: Context) -> List[Finding]:
                     line=unit.line + offset,
                     evidence={"heading": head_line},
                 ))
+            repeated = _repeated_unit_heading(unit.title, unit.text)
+            if repeated is not None:
+                result.append(finding(
+                    ctx, "SEG-REPEATED-HEADING", "SEG-1",
+                    f"{label}: the unit opens with its own printed heading ({repeated!r}); the unit title already shows it",
+                    severity="warning",
+                    unit=unit.title,
+                    register=None if reg_id == "original" else reg_id,
+                    line=unit.line,
+                    evidence={"heading": repeated},
+                ))
+            for offset, sample in _flipped_italics(unit.text):
+                result.append(finding(
+                    ctx, "SEG-ITALIC-FLIP", "SEG-1",
+                    f"{label}: italics look inverted from {sample!r} on (runs open before punctuation or a space); "
+                    f"compare the paragraph with the printing",
+                    severity="warning",
+                    unit=unit.title,
+                    register=None if reg_id == "original" else reg_id,
+                    line=unit.line + offset,
+                    evidence={"sample": sample},
+                ))
         if sec.units:
             first_unit = sec.units[0]
             boiler = _title_page_boilerplate(first_unit.text)
@@ -189,6 +211,43 @@ def _merged_heading_paragraphs(text: str) -> List[tuple[int, str]]:
             if len(lines) >= 2 and len(lines[0]) <= 85 and _MERGED_HEAD.match(lines[0]) and len(lines[-1]) > 60:
                 hits.append((line_no, lines[0][:80]))
         line_no += raw.count("\n") + 2
+    return hits
+
+
+_PRINTED_HEADING = _re.compile(
+    r"(?:chapter|chapitre|cap[ií]tulo|capitolo|kapitel|book|livre|libro|buch|letter|lettre|carta|brief|part|partie|parte|teil|canto|chant)"
+    r"\s+(?:[ivxlcdm]+|\d+|premier|premi[eè]re|primer[oa]|primo|prima|the first|first)\s*[.:]?"
+    r"|第[一二三四五六七八九十百零〇\d]+[章卷编篇部封回]", _re.I)
+
+
+def _repeated_unit_heading(title: str, text: str):
+    """The first paragraph when it is only the unit's own number or title again, as the page printed it."""
+    first = text.strip().split("\n\n", 1)
+    line = first[0].strip()
+    if len(first) < 2 or "\n" in line or line.startswith("#") or len(line) > 60:
+        return None
+    bare = lambda s: " ".join(_re.findall(r"\w+", s)).casefold()
+    return line if _PRINTED_HEADING.fullmatch(line) or (bare(line) and bare(line) == bare(title)) else None
+
+
+_CALL = _re.compile(r"\[\^[^\]\s]+\]:?")
+_OMISSION = _re.compile(r"\*(?:\s+\*)+")  # "* * *", printed for words left out
+_FLIPPED_OPENING = _re.compile(r"[.,;:)]?\s")
+
+
+def _flipped_italics(text: str) -> List[tuple[int, str]]:
+    """Paragraphs whose italics turned over: from some point on the roman words are marked and the italic ones are not. A
+    transcription does this when a run is closed at a page break and the next page toggles it again. One odd opening can be
+    an italic full stop, so two are needed."""
+    hits: List[tuple[int, str]] = []
+    for number, raw in enumerate(text.split("\n")):
+        line = _OMISSION.sub("", _CALL.sub("", raw)).replace("**", "")
+        marks = [m.end() for m in _re.finditer(r"\*", line)]
+        if len(marks) < 4 or len(marks) % 2:
+            continue
+        odd = [at for at in marks[::2] if _FLIPPED_OPENING.match(line, at)]
+        if len(odd) >= 2:
+            hits.append((number, line[max(0, odd[0] - 30):odd[0] + 20].strip()))
     return hits
 
 

@@ -20,6 +20,8 @@ Thresholds below are the Mouseia parameters where language-specific. Other profi
 | Structure | `SEG-PARITY` | With `structure: true`, any duplicate section or mismatch under the declared alignment policy |
 | Named footnotes | `SEG-NOTE-PARITY` | With `structure: true`, any `[^key]` call or `[^key]:` note of a source unit that is missing, extra, reordered (notes only) or empty in an aligned register |
 | Subheadings | `SEG-SUBHEADING` | With `structure: true`, a warning when the `####` levels of a unit differ from the Original, or a subheading of three or more words is unchanged in another language |
+| Repeated heading | `SEG-REPEATED-HEADING` | With `structure: true`, a warning when a unit opens with a paragraph that is only its own number or title again (`CHAPITRE IV.` under `### Chapter IV`) |
+| Inverted italics | `SEG-ITALIC-FLIP` | With `structure: true`, a warning when two or more italic runs in a paragraph open before a space or before punctuation: a transcription often turns its italics over at a page break and marks the wrong words from there on |
 | Coverage and endpoints | `SEG-COVERAGE` | With `coverage: true`, any missing or empty aligned target unit, missing boundary-marker evidence, or omitted deliberate blank |
 | Short-unit outlier | `VER-SHORT-UNIT` | `short_unit_ratio: 0.5`; source length ≥ `min_source_chars: 1500`; ≥ `min_units_for_ratio: 3` eligible units; target/source ratio strictly below 0.5 × median |
 | Ordered numbering and line alignment | `SEG-NUMBERING` | With `numbering: true`, any mismatch in ordered source/target marker sequences or required one-to-one lines |

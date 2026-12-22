@@ -89,6 +89,49 @@ No one can doubt that Maria Alexandrovna Moskaleva is the leading lady of Mordas
         merged = [f for f in findings if f.code == "SEG-MERGED-HEADING"]
         self.assertEqual(len(merged), 2)
 
+    def test_flags_a_unit_that_repeats_its_own_heading(self):
+        doc = """---
+slug: sample
+language: fr
+---
+## Original
+
+### Chapter IV
+
+CHAPITRE IV.
+
+Des Gaulois et de Pyrrhus.
+
+## Mouseia translation
+
+### Chapter IV
+
+The Gauls. Pyrrhus.
+
+## Plain English translation
+
+### Chapter IV
+
+Chapter four of the war opens with the Gauls.
+
+Then comes Pyrrhus.
+"""
+        found = [f for f in structure.run(_ctx(self, doc)) if f.code == "SEG-REPEATED-HEADING"]
+        self.assertEqual([(f.severity, f.evidence["heading"]) for f in found], [("warning", "CHAPITRE IV.")])
+        for line, title, hit in (("第四章", "Chapter IV", True), ("CAPÍTULO PRIMERO", "Chapter I", True), ("Preface.", "Preface", True),
+                                 ("Book lovers.", "Chapter I", False), ("Of the Gauls", "Chapter IV", False)):
+            self.assertEqual(structure._repeated_unit_heading(title, line + "\n\nText.") is not None, hit, line)
+        self.assertIsNone(structure._repeated_unit_heading("Amen", "Amen"))
+
+    def test_flags_italics_that_turn_over_inside_a_paragraph(self):
+        flipped = ("He wrote: *I speak here of political virtue; and* not at all of revealed truth*. The next chapter has a note; the author "
+                   "defined his virtue as* love of country*. He defines that as* love of equality*. The book rests on these.*")
+        self.assertEqual(len(structure._flipped_italics("First line.\n" + flipped)), 1)
+        self.assertEqual(structure._flipped_italics("First line.\n" + flipped)[0][0], 1)
+        for text in ("*What I call* virtue *in a republic is love of country; it is* political *virtue.*", "He read *Emile*, *Candide*. Then *Zadig*.",
+                     "The deities and genii. * * * Thus their temple. * * * It stood.", "In the collection of *Stobaeus*[^3]*.*", "**Bold**, *one*, *two*."):
+            self.assertEqual(structure._flipped_italics(text), [], text)
+
     def test_flags_title_page_boilerplate(self):
         doc = """---
 slug: sample

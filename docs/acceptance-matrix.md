@@ -23,7 +23,7 @@ original synthetic defects and controls, never copies presented as historical te
 
 | Rule | Enforcement and limits | Executable evidence | Setting/record |
 |---|---|---|---|
-| **SEG-1 One work per document; units** | Strict parser; title accuracy is judgement | [`tests/test_core.py`](../tests/test_core.py) (`FrontMatterTests`) | `Work format` |
+| **SEG-1 One work per document; units** | Strict parser; SEG-REPEATED-HEADING and SEG-ITALIC-FLIP warn about print leftovers inside a unit; title accuracy is judgement | [`tests/test_core.py`](../tests/test_core.py) (`FrontMatterTests`), [`tests/test_structural_formatting_gates.py`](../tests/test_structural_formatting_gates.py) | `Work format` |
 | **SEG-2 House editions carry the original's units, in order, exactly** | SEG-PARITY compares ordered titles; SEG-SUBHEADING warns about lost or untranslated subheadings | [`tests/test_checks.py`](../tests/test_checks.py) (`StructureCoverageTests`), [`tests/test_note_subheading_parity.py`](../tests/test_note_subheading_parity.py) | `registers[].alignment` |
 | **SEG-3 Every unit translates exactly the source under the same heading** | SEG-COVERAGE/VER-SHORT-UNIT; semantic completeness is judgement | [`tests/test_checks.py`](../tests/test_checks.py) (`StructureCoverageTests`) | `coverage and ratio settings` |
 | **SEG-4 Source form is part of the text** | Declared line counts; stanza/cadence review remains manual. Unsupported source_form is reported | [`tests/test_checks.py`](../tests/test_checks.py) (`StructureCoverageTests`) | `Source numbering policy` |
