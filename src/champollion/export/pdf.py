@@ -18,6 +18,7 @@ from typing import Dict, List, Optional, Sequence
 
 from ..findings import ChampollionError
 from ..sources import mkdir_private, restrict_file
+from .typeset import MARKER
 
 CANDIDATES = (
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -491,11 +492,10 @@ def pdf_pages(pdf: str) -> int:
 
 
 def locate_markers(pdf: str, count: int) -> Dict[int, int]:
-    """Page number of each ``§§U<i>§§`` marker, via poppler's pdftotext."""
-    text = _poppler("pdftotext", "-layout", pdf, "-")
+    """Page number of each division's ``MARKER``, via poppler's pdftotext."""
     found: Dict[int, int] = {}
-    for page, chunk in enumerate(text.split("\f"), 1):
-        for m in re.finditer(r"§§U(\d+)§§", chunk):
+    for page, chunk in enumerate(page_texts(pdf), 1):
+        for m in re.finditer(MARKER.format(r"(\d+)"), chunk):
             # Chrome can also paint a positioned marker at the foot of the page before a forced break; the last sighting is the real one.
             found[int(m.group(1))] = page
     return found
@@ -504,8 +504,8 @@ def locate_markers(pdf: str, count: int) -> Dict[int, int]:
 def locate_body(pdf: str) -> int:
     """PDF page where the text begins. Only text pages print a folio, and a probe prints the PDF page number as
     that folio, so the first page ending on its own number is the first page of text."""
-    for page, chunk in enumerate(_poppler("pdftotext", "-layout", pdf, "-").split("\f"), 1):
-        lines = [ln for ln in re.sub("[\u202a-\u202e\u2066-\u2069]", "", chunk).split("\n") if ln.strip()]  # bidi controls wrap folios on right-to-left books
+    for page, chunk in enumerate(page_texts(pdf), 1):
+        lines = [ln for ln in chunk.split("\n") if ln.strip()]
         if page > 2 and lines and lines[-1].strip() == str(page):
             return page
     raise ChampollionError(f"no printed folio found in {pdf}", cause="ENGINE-FAILED")
@@ -515,15 +515,16 @@ def check_folio(pdf: str, offset: int) -> None:
     """The first page of text must print the folio 1, whichever path produced the PDF."""
     if offset <= 0:
         return
-    texts = _poppler("pdftotext", "-layout", pdf, "-").split("\f")
-    lines = [ln for ln in re.sub("[\u202a-\u202e\u2066-\u2069]", "", texts[offset] if offset < len(texts) else "").split("\n") if ln.strip()]
+    texts = page_texts(pdf)
+    lines = [ln for ln in (texts[offset] if offset < len(texts) else "").split("\n") if ln.strip()]
     if not lines or lines[-1].strip() != "1":
         raise ChampollionError(f"{pdf}: page {offset + 1} should be the first page of text and print folio 1, found {lines[-1].strip() if lines else 'nothing'!r}", cause="ENGINE-FAILED")
 
 
 def page_texts(pdf: str) -> List[str]:
-    """Plain text of every page (index 0 = page 1)."""
-    return _poppler("pdftotext", "-layout", pdf, "-").split("\f")
+    """Plain text of every page (index 0 = page 1), without the bidi controls poppler wraps around each run and line of
+    a right-to-left book: left in, they split folios, markers and any heading set on two lines."""
+    return re.sub("[\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", _poppler("pdftotext", "-layout", pdf, "-")).split("\f")
 
 
 def _pdf_text(value: str) -> bytes:

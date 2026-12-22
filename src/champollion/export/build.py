@@ -67,15 +67,21 @@ def _timeout(html: str) -> int:
     return int(min(1500, max(240, 240 + len(html) / 12000)))
 
 
+def _heading_key(text: str) -> str:
+    """A heading as it can be compared with a page's extracted text: no spacing or case. Poppler returns an Arabic
+    lam-alef ligature with its letters swapped and vowel marks out of place, so those are left out on both sides."""
+    key = re.sub(r"\s+", "", text).casefold()
+    return re.sub("[\u0640\u064b-\u065f\u0670\u0644\u0622\u0623\u0625\u0627\u0671]", "", key) or key
+
+
 def _verify_contents(book: Book, opts: Options, pdf: str, pages_map: Dict[int, int]) -> None:
     """Every contents entry must name the page where that division's heading really is."""
     texts = page_texts(pdf)
-    norm = lambda s: re.sub(r"\s+", "", s).casefold()
     wrong = []
     for i, (kicker, title) in enumerate(unit_titles(book, opts)):
-        heading = norm(title or kicker)[:24]
+        heading = _heading_key(title or kicker)[:24]
         page = pages_map[i]
-        if not heading or page > len(texts) or heading not in norm(texts[page - 1]):
+        if not heading or page > len(texts) or heading not in _heading_key(texts[page - 1]):
             wrong.append(f"{i + 1}:{title or kicker!r}->p{page}")
     if wrong:
         raise ChampollionError(f"{book.slug}: contents numbers do not match headings: {', '.join(wrong[:6])}", cause="ENGINE-FAILED")
@@ -139,13 +145,12 @@ def export_pdf(book: Book, opts: Options, out_path: str, chrome: str) -> Dict[st
             # The probe's markers shifted a break by a page (the page counts never agree, or a heading drifted while
             # they did). Read each heading's page from the clean PDF itself (within a page of the probe's guess),
             # then confirm it still holds.
-            norm = lambda t: re.sub(r"\s+", "", t).casefold()
             texts = page_texts(out_path)
             fixed: Dict[int, int] = {}
             for i, (kicker, title) in enumerate(unit_titles(book, opts)):
-                heading = norm(title or kicker)[:24]
+                heading = _heading_key(title or kicker)[:24]
                 guess = pages_map[i]
-                hits = [q for q in (guess, guess - 1, guess + 1) if 0 < q <= len(texts) and heading and heading in norm(texts[q - 1])]
+                hits = [q for q in (guess, guess - 1, guess + 1) if 0 < q <= len(texts) and heading and heading in _heading_key(texts[q - 1])]
                 if not hits:
                     break
                 fixed[i] = hits[0]

@@ -19,7 +19,7 @@ from xml.dom import minidom
 sys.dont_write_bytecode = True
 
 from champollion.cli import main
-from champollion.export.build import export_book
+from champollion.export.build import export_book, export_pdf
 from champollion.export.epub import build_epub
 from champollion.export.model import available_editions, load_book
 from champollion.export.pdf import find_chrome
@@ -1151,6 +1151,25 @@ class PdfCase(unittest.TestCase):
             self.skipTest("this Chrome does not tag table headers in its PDFs")
         self.assertEqual(sorted(set(ids)), [b"%08d" % n for n in range(1, len(set(ids)) + 1)])
         self.assertEqual(printed[0], printed[1])
+
+    def test_a_right_to_left_book_with_chapters_finds_every_division(self):
+        from champollion.export import pdf as pdfmod
+        arabic = (CHAPTERS.replace("language: fr", "language: ar").replace("slug: chaptered", "slug: arabic")
+                  .replace("### Chapter II\n", "### Book One, Preliminary Remarks on the Nature of Civilization and Its Conditions\n")
+                  .replace("### Chapter I\n", "### الفصل الأول\n")
+                  .replace("Premier chapitre en français, assez long pour compter comme un paragraphe.", "كان الفصل الأول قصيرا."))
+        with tempfile.TemporaryDirectory() as tmp:
+            book = load_book(write(tmp, "arabic.md", arabic), "original")
+            self.assertEqual(book.direction, "rtl")
+            self.assertGreater(len(book.units), 1)
+            probe = str(Path(tmp) / "probe.pdf")
+            pdfmod.html_to_pdf(print_html(book, Options(markers=True)), probe, _chrome(), timeout=120)
+            found = pdfmod.locate_markers(probe, len(book.units))
+            self.assertEqual(sorted(found), list(range(len(book.units))))
+            self.assertEqual([found[i] for i in sorted(found)], sorted(found.values()))
+            # The whole export settles its contents: an Arabic heading with a lam-alef ligature and a heading on two lines.
+            out = str(Path(tmp) / "arabic.pdf")
+            self.assertGreater(export_pdf(book, Options(), out, _chrome())["pages"], 3)
 
     def test_cli_exports_a_pdf_and_epub(self):
         with tempfile.TemporaryDirectory() as tmp:

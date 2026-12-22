@@ -12,6 +12,10 @@ from ..findings import ChampollionError
 from .model import Book, Unit
 from .refs import Block, Line, Segment, _inline, figure_of
 
+# The probe's per-division page marker. Letters at both ends: a neutral sign (§) beside right-to-left text is moved
+# by the bidirectional algorithm, and the marker then never reads back in one piece.
+MARKER = "qZqU{}UqZq"
+
 _BAD_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 KICKER = re.compile(
     r"^((?:Book|Chapter|Section|Part|Tablet|Column|Page|Hymn|Verse|Mandala|Clause|Declaration|Canto|Act|Scene|Letter|Spell|Sutra|Surah|Fascicle|Volume|Song|Ode|Satire|Epistle)\s+[0-9IVXLCDMivxlcdm]+[a-z]?)"
@@ -472,7 +476,7 @@ body{margin:0;color:var(--ink);font-family:var(--serif);line-height:1.5;font-ker
 .opener .ornament{margin-top:.2in}
 .opener.untitled{padding-top:.4in}
 .opener.untitled h2{font-size:21pt}
-.marker{font-size:1px;line-height:0;color:#fff;letter-spacing:0;white-space:nowrap}
+.marker{font-size:1px;line-height:0;color:#fff;letter-spacing:0;white-space:nowrap;direction:ltr;unicode-bidi:isolate}
 .text{position:relative}
 .text p{margin:0;position:relative}
 .prose{text-align:justify;hyphens:auto;hyphenate-limit-chars:6 3 3;overflow-wrap:break-word}
@@ -695,7 +699,7 @@ def print_html(book: Book, opts: Options, base_css: str = "") -> str:
     flow = is_flow(book)
     for i, unit in enumerate(book.units):
         kicker, title = titles[i]
-        marker = f'<span class="marker">§§U{i}§§</span>' if opts.markers else ""
+        marker = f'<span class="marker">{MARKER.format(i)}</span>' if opts.markers else ""
         opener = ""
         if book.divided and not ref_mode:
             h = esc(title) if title else esc(kicker)
