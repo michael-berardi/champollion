@@ -1236,6 +1236,36 @@ class PdfCase(unittest.TestCase):
             self.assertEqual(verifies, [{0: 7, 1: 9}, {0: 7, 1: 9}, {0: 7, 1: 9}, {0: 6, 1: 9}])
 
 
+    def test_pdf_settles_when_the_probe_is_pages_longer(self):
+        """The probe's markers can add whole pages (292 against 290 in a 1759 treatise of 160 chapters), so a heading
+        stands up to that many pages before the probe's guess, and a search of one page either way refused the book."""
+        from champollion.export import build as build_mod
+        with tempfile.TemporaryDirectory() as tmp:
+            book = load_book(write(tmp, "drift.md", CHAPTERS), "musean")
+            book.units[0].label = "The First Great Chapter"
+            book.units[1].label = "The Second Great Chapter"
+            texts = [""] * 12
+            texts[4] = "The First Great Chapter"
+            texts[6] = texts[8] = "The Second Great Chapter"  # page 9 only names it again; the drift so far says page 7
+            settled = []
+
+            def fake_verify(bk, o, path, pages):
+                settled.append(dict(pages))
+
+            with mock.patch.object(build_mod, "require_poppler"), \
+                 mock.patch.object(build_mod, "prepare", lambda b: b), \
+                 mock.patch.object(build_mod, "print_html", lambda b, o, base_css="": "<html></html>"), \
+                 mock.patch.object(build_mod, "html_to_pdf", lambda html, path, chrome, timeout: None), \
+                 mock.patch.object(build_mod, "pdf_pages", lambda path: 14 if path.endswith(".probe.pdf") else 12), \
+                 mock.patch.object(build_mod, "locate_body", lambda path: 1), \
+                 mock.patch.object(build_mod, "locate_markers", lambda path, count: {0: 7, 1: 9}), \
+                 mock.patch.object(build_mod, "page_texts", lambda path: texts), \
+                 mock.patch.object(build_mod, "_verify_contents", side_effect=fake_verify), \
+                 mock.patch.object(build_mod, "_finish_pdf", lambda b, o, path: "done"):
+                self.assertEqual(build_mod.export_pdf(book, Options(unit_noun="Chapter"), str(Path(tmp) / "out.pdf"), "chrome"), "done")
+            self.assertEqual(settled, [{0: 5, 1: 7}])
+
+
 # An original zh test text: short hard-wrapped lines (set as .ln), each ending in full-width closing punctuation after
 # digits or a Latin run, the shape of the hall-secret-teachings-plain-zh line Chrome 157 set past the column.
 ZH_LINES = """---

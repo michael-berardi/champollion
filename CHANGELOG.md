@@ -4,6 +4,13 @@ Changes are recorded in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 Champollion enforces mechanical requirements and records judgement (VER-1). It does not translate or certify sense. The dated 1.0.0 entry records release contents, not approval to publish; SPEC.md remains a working specification until publication is approved.
 
+## [1.15.2] - 2026-12-23
+
+### Fixed
+
+- PDF export of a book with many chapters no longer stops with `contents page numbers did not settle after 3 passes` when the measuring print comes out two or more pages longer than the final one. Headings are now looked for as far back as the two prints differ, following the drift of the chapter before, and every contents entry is still checked against its page.
+- A table whose Markdown heading row is blank (`|  |  |`), the way a table printed without a heading row is written, prints no heading row instead of an empty ruled one. Its first row is set like the others.
+
 ## [1.15.1] - 2026-12-22
 
 ### Fixed

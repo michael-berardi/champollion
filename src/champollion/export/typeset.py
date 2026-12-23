@@ -261,7 +261,8 @@ def _table_html(block: Block, smart: bool, opts: Options) -> str:
     out = ['<table class="tbl">']
     body = rows
     if block.header:
-        out.append("<thead>" + row_html(rows[0], "th") + "</thead>")
+        if any(rows[0]):  # a blank heading row is how Markdown writes a table printed without one
+            out.append("<thead>" + row_html(rows[0], "th") + "</thead>")
         body = rows[1:]
     if body:
         out.append("<tbody>" + "".join(row_html(row, "td") for row in body) + "</tbody>")

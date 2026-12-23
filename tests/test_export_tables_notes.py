@@ -38,6 +38,12 @@ class TableExportTests(unittest.TestCase):
         # The header appears once: the divider row is structural, not a printed row.
         self.assertEqual(html.count('<th>'), 3)
 
+    def test_blank_header_row_prints_no_header(self):
+        html = render_blocks(parse_body('|  |  |\n|---|---|\n| 9 | 18 |\n| 90 | 81 |'), '', Options())
+        self.assertNotIn('<thead>', html)
+        self.assertNotIn('<th>', html)
+        self.assertEqual(html.count('<tr>'), 2)
+
     def test_table_without_divider_has_no_header(self):
         html = self.render('| Satz | Gegensatz |\n| Welt | Natur |')
         self.assertNotIn('<thead>', html)

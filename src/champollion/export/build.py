@@ -143,17 +143,20 @@ def export_pdf(book: Book, opts: Options, out_path: str, chrome: str) -> Dict[st
                     return _finish_pdf(book, opts, out_path)
         if numbered and pages_map:
             # The probe's markers shifted a break by a page (the page counts never agree, or a heading drifted while
-            # they did). Read each heading's page from the clean PDF itself (within a page of the probe's guess),
-            # then confirm it still holds.
+            # they did). Read each heading's page from the clean PDF itself, then confirm it still holds. The search
+            # starts at the probe's guess, moved by the drift of the division before, and reaches as far as the two page
+            # counts differ, plus a page; divisions keep their order.
             texts = page_texts(out_path)
+            reach, drift = abs(probe_pages - pages) + 1, 0
             fixed: Dict[int, int] = {}
             for i, (kicker, title) in enumerate(unit_titles(book, opts)):
                 heading = _heading_key(title or kicker)[:24]
-                guess = pages_map[i]
-                hits = [q for q in (guess, guess - 1, guess + 1) if 0 < q <= len(texts) and heading and heading in _heading_key(texts[q - 1])]
+                guess = pages_map[i] + drift
+                near = [guess] + [q for step in range(1, reach + 1) for q in (guess - step, guess + step)]
+                hits = [q for q in near if max(1, fixed.get(i - 1, 1)) <= q <= len(texts) and heading and heading in _heading_key(texts[q - 1])]
                 if not hits:
                     break
-                fixed[i] = hits[0]
+                fixed[i], drift = hits[0], hits[0] - pages_map[i]
             if len(fixed) == len(book.units):
                 opts.markers, opts.toc_pages = False, fixed
                 html_to_pdf(print_html(book, opts), out_path, chrome, _timeout(html))
