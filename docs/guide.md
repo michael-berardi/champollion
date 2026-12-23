@@ -1,0 +1,81 @@
+# Champollion guide
+
+The details behind the [README](../README.md). New versions are covered in [Updates](updates.md).
+
+## Install and try it
+
+Requires Python 3.9 or later. On macOS or Linux:
+
+```sh
+curl -fsSL https://github.com/michael-berardi/champollion/releases/latest/download/install.sh | sh
+```
+
+On Windows (PowerShell):
+
+```powershell
+irm https://github.com/michael-berardi/champollion/releases/latest/download/install.ps1 | iex
+```
+
+The installer verifies the release wheel's SHA-256 and installs it in a private environment. It prints PATH instructions if needed; run it again to upgrade. The core toolkit has no runtime dependencies outside Python's standard library.
+
+### With pip
+
+In an activated virtual environment, with Git installed:
+
+```sh
+python3 -m pip install "champollion-protocol @ git+https://github.com/michael-berardi/champollion.git@v1.15.1"
+```
+
+On Windows use `python` instead of `python3`. Pip may download build tooling.
+
+### From source
+
+```sh
+git clone https://github.com/michael-berardi/champollion.git
+cd champollion
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install .
+champollion check --root examples/latin-to-spanish
+champollion report --root examples/latin-to-spanish --json
+```
+
+On Windows, create the environment with `py -3 -m venv .venv`, activate it with `.\.venv\Scripts\Activate.ps1`, and use `python` instead of `python3`.
+
+The example has no mechanical errors, but its publication gate stays blocked because editorial review has not been recorded.
+
+## Start a translation
+
+```sh
+champollion init my-translation
+champollion profile validate my-translation/profiles/generic.json
+```
+
+This creates `works/`, a source manifest, and `champollion.json` pointing to a local profile. Edit that profile to select languages and editions. Follow the [first-work guide](authoring.md) to add a source snapshot, its rights and revision, and complete translations made independently from the original.
+
+```sh
+champollion check --root my-translation
+champollion report --root my-translation --json
+```
+
+Keep meaningful source divisions, lines, and reference numbers. Review each edition against the source, resolve findings, and retain reviewer records with the work. The [method guide](method.md) explains the workflow; [SPEC.md](../SPEC.md) defines the protocol.
+
+## What the tools check
+
+- Missing editions, mismatched section headings, and changed reference numbers.
+- Missing source files, incorrect hashes, and incomplete source records.
+- Unusually short sections and identical sentences across editions.
+- Scan debris, quotation problems, and profile-selected spelling or name inconsistencies.
+
+Reports distinguish disabled, unsupported, and insufficient-evidence checks. `check` does not change work documents. Exit codes are `0` for no errors, `1` for reported errors, and `2` for usage, configuration, or file problems. Warnings remain visible; `--strict` makes warnings fail too. A blocked publication gate is separate from these exit codes.
+
+The toolkit also prepares source-only collaborator tasks, assembles returned sections into a separate work copy, and makes hash-verified tool snapshots for offline builds. Run `champollion --help` for the command list.
+
+## Review, summaries, and books
+
+- [Collaborator tasks](ai-workers.md): keep independent editions separate.
+- [Source-language review](review.md): reviewer packets, second readings, and guarded application of confirmed corrections. Files only; no model API calls.
+- [Study guides](summaries.md): check a summary and machine index against the edition.
+- [Book export](export.md): PDF and EPUB editions, with optional `--inline-emphasis` for source italics and bold.
+
+Checks, review, and summary tools support macOS, Linux, and Windows. The export CLI requires Chrome or Chromium for both formats, including EPUB covers; PDF additionally needs Poppler. Both export paths use POSIX process-group handling, so use macOS or Linux for export.
