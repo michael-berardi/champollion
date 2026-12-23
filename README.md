@@ -4,7 +4,7 @@ Champollion helps you translate a whole book from its original language and chec
 
 [Website](https://paretocybernetics.com/projects/champollion/) · [Method](docs/method.md) · [First translation](docs/authoring.md) · [Releases](https://github.com/michael-berardi/champollion/releases) · [Changelog](CHANGELOG.md)
 
-It is a way of working and a set of tools for translators and editors. The original, each translation, your sources and your reviews stay together in one folder. The tools point out missing sections, changed numbers and source files that no longer match your records.
+In a translation as long as a book, a paragraph can go missing or a number can change without anyone noticing. Champollion is a way of working and a set of tools that help translators and editors catch it. The original, each translation, your sources and your reviews stay together in one folder. The tools point out missing sections, changed numbers and source files that no longer match your records.
 
 The tools cannot judge how good a translation is. A person has to review it, and Champollion keeps a record of that review.
 
